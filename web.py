@@ -4213,7 +4213,7 @@ function gameLobby(){
     +"<div class='game-appearance' role='group' aria-label='全局桌游外观'>"
     +"<span>桌游外观</span><button class='gbtn' type='button' data-game-appearance-choice='plain'>普通入口</button>"
     +"<button class='gbtn' type='button' data-game-appearance-choice='anime'>二次元入口</button></div>"
-    +"<div class='game-appearance-note'>本浏览器记住选择 · 双风格牌桌目前支持《谁是卧底》</div>"
+    +"<div class='game-appearance-note'>本浏览器记住选择 · 双风格牌桌：谁是卧底、UNO</div>"
     +"<div class='gsec'>🎲 游戏列表（点击卡片创建房间）</div>"
     +"<div style='display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px'>"
     +"<label style='flex:1;min-width:150px'>名称/ID <input id='glQuery' type='search' placeholder='中文名或游戏 id' style='width:100%;box-sizing:border-box'></label>"
@@ -4263,7 +4263,7 @@ function renderLobby(){
     const cover=art.length?art:pastels[pi];
     const grad="linear-gradient(135deg,"+cover[0]+","+cover[1]+")";
     const c=document.createElement("div");c.className="gcard";c.dataset.game=name;
-    const imageURL=gameAppearance()==="anime"&&name!=="spy"?((gallery.covers||{})[name]||""):"";
+    const imageURL=gameAppearance()==="anime"&&!["spy","uno"].includes(name)?((gallery.covers||{})[name]||""):"";
     const coverBackground=gameAppearance()==="plain"?"#e9efec":grad;
     c.innerHTML="<div class='gallery-cover' style='background:"+coverBackground+"'>"
       +(imageURL?"<img data-gallery-cover src='"+esc(imageURL)+"' loading='lazy' decoding='async' alt=''>":"")

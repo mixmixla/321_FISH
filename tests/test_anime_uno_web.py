@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import threading
-import winreg
+import pytest
 from urllib.parse import urlsplit, parse_qs
 
 from config import CFG
@@ -31,17 +31,25 @@ def test_headless_actual_http_cards_draw_colors_mobile_and_spectator(tmp_path):
     # The gate remaps LOCALAPPDATA to a fresh synthetic profile. Discover only
     # the installed executable cache through the Windows known-folder API;
     # browser user data still lives in Playwright's new temporary profile.
-    folder = ctypes.create_unicode_buffer(32768)
-    assert ctypes.windll.shell32.SHGetFolderPathW(None, 0x1c, None, 0, folder) == 0
-    cache = Path(folder.value)/'ms-playwright'
-    if not (cache/'.links').is_dir():
-        # Read the host installation location only; never open a browser profile.
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Volatile Environment') as key:
-            profile = Path(winreg.QueryValueEx(key, 'USERPROFILE')[0])
-        cache = profile/'AppData/Local/ms-playwright'
-    links = cache/'.links'
-    modules = [Path(p.read_text(encoding='utf-8').strip()) for p in links.iterdir()]
-    module = next((p for p in modules if (p/'package.json').is_file()), None)
+    module = os.environ.get("FISH_PLAYWRIGHT_MODULE")
+    if module:
+        module = Path(module)
+        cache = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path / "browsers")))
+    elif os.name != "nt":
+        pytest.skip("Set FISH_PLAYWRIGHT_MODULE and CHROMIUM_PATH for Linux browser testing")
+    else:
+        import winreg
+        folder = ctypes.create_unicode_buffer(32768)
+        assert ctypes.windll.shell32.SHGetFolderPathW(None, 0x1c, None, 0, folder) == 0
+        cache = Path(folder.value)/'ms-playwright'
+        if not (cache/'.links').is_dir():
+            # Read the host installation location only; never open a browser profile.
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Volatile Environment') as key:
+                profile = Path(winreg.QueryValueEx(key, 'USERPROFILE')[0])
+            cache = profile/'AppData/Local/ms-playwright'
+        links = cache/'.links'
+        modules = [Path(p.read_text(encoding='utf-8').strip()) for p in links.iterdir()]
+        module = next((p for p in modules if (p/'package.json').is_file()), None)
     assert module, 'Existing headless Chromium runtime is required'
     h = Hub(cfg=replace(CFG, bind_host='127.0.0.1', audit_dir=str(tmp_path/'audit'),
                        web_files_dir=str(tmp_path/'files')), audit_dir=str(tmp_path/'audit'))
@@ -83,7 +91,7 @@ def test_headless_actual_http_cards_draw_colors_mobile_and_spectator(tmp_path):
         assert result.returncode == 0, result.stdout+result.stderr
         report = json.loads(result.stdout)
         assert report['actions'] == 8 and report['spectatorHidden'] and report['mobileNoOverflow']
-        assert report['artLoaded'] and report['duplicateIdsDistinct']
+        assert report['appearanceChecked'] and report['duplicateIdsDistinct']
         assert report['pendingProbe']['sameFrameRedrawBlocked'] and report['pendingProbe']['wrapperRedrawBlocked']
         assert report['pendingProbe']['newFrameReleases'] and report['pendingProbe']['explicitRejectionRetries']
         print('UNO_WEB_EVIDENCE', tmp_path, report)

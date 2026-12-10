@@ -3,10 +3,11 @@ const cfg=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 process.env.PLAYWRIGHT_BROWSERS_PATH=cfg.cache;
 const {chromium}=require(cfg.module);
 (async()=>{
- const browser=await chromium.launch({headless:true}),context=await browser.newContext({viewport:{width:1040,height:780}});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined}),context=await browser.newContext({viewport:{width:1040,height:780}});
  try{
   await context.addCookies([{name:'mt_token',value:cfg.token,url:cfg.url}]);
-  const page=await context.newPage(),errors=[],actions=[];
+  const page=await context.newPage(),errors=[],actions=[],illustrations=[];
+  page.on('request',r=>{if(r.url().includes('cards-uno-dealer'))illustrations.push(r.url());});
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('request',r=>{if(r.url().endsWith('/api/game')&&r.method()==='POST'){const d=r.postDataJSON();if(d.op==='action')actions.push(d.action);}});
   await page.goto(cfg.url,{waitUntil:'networkidle'});
@@ -25,7 +26,12 @@ const {chromium}=require(cfg.module);
    return (await context.request.get(cfg.url+'/__cards/scene')).json();
   }
   let scene=await mount();
-  await page.locator('.cu-art').first().evaluate(async e=>{const url=getComputedStyle(e).backgroundImage.slice(5,-2);const im=new Image();im.src=url;await im.decode();if(!im.naturalWidth)throw new Error('Missing actual art');});
+  assert.equal(await page.locator('.cu-print').evaluate(e=>getComputedStyle(e).display),'none');
+  assert.equal(await page.locator('.cu-dealer').count(),0);
+  await page.evaluate(()=>setGameAppearance('anime'));
+  assert.equal(await page.locator('.cu-print').evaluate(e=>getComputedStyle(e).display),'block');
+  await page.locator('#cards-proof').screenshot({path:path.join(cfg.out,'uno-web-anime.png')});
+  await page.evaluate(()=>setGameAppearance('plain'));
   await page.locator('#cards-proof').screenshot({path:path.join(cfg.out,'uno-web-desktop.png')});
   const duplicates=scene.private.hand.map((v,i)=>[v,scene.private.hand_ids[i]]).filter(v=>v[0]==='红7');assert.equal(duplicates.length,2);assert.notEqual(duplicates[0][1],duplicates[1][1]);
   assert.equal(await page.locator(`[data-card-id='${duplicates[0][1]}']`).evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(196, 56, 72)');
@@ -61,7 +67,8 @@ const {chromium}=require(cfg.module);
   await mount(false);await page.locator('#cards-proof').screenshot({path:path.join(cfg.out,'uno-web-finished.png')});
   const pendingProbe=await require('./cards_pending_browser.cjs')(page,{game:'uno',selector:'[data-action=draw]',newFrame:()=>mount(true)});
   assert.equal(actions.length,8);assert.equal(errors.length,0,errors.join('\n'));
-  const report={actions:actions.length,spectatorHidden:true,mobileNoOverflow:noOverflow,artLoaded:true,duplicateIdsDistinct:true,staleRoomBlocked:true,pendingProbe,packets:actions};
+  assert.deepEqual(illustrations,[]);
+  const report={actions:actions.length,spectatorHidden:true,mobileNoOverflow:noOverflow,appearanceChecked:true,duplicateIdsDistinct:true,staleRoomBlocked:true,pendingProbe,packets:actions};
   fs.writeFileSync(path.join(cfg.out,'uno-web-actions.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
  }finally{await context.close();await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

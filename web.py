@@ -614,7 +614,11 @@ body.shaking{animation:moeyu-shake .6s ease-in-out}
 /* C · 有同源位图子集时：对局面板卡面叠一层白纱 + 花砖底纹（--azulejo 由 boot IIFE 注入）。 */
 body.hasBgArt #gpanel .card{background-image:linear-gradient(rgba(255,255,255,.90),rgba(255,255,255,.90)),var(--azulejo);background-size:auto,256px 256px;background-repeat:no-repeat,repeat;background-position:center,top left}
 #ghead{display:flex;align-items:center;gap:8px;font-weight:700;font-size:var(--body-font,14px);color:var(--txt)}
-#gmain{overflow:auto;max-height:50vh}
+#gmain{overflow:auto;max-height:50vh}.game-appearance { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 5px; }
+.game-appearance > span { font-size:13px; font-weight:700; }
+.game-appearance [aria-pressed="true"] { color:#fff; background:#345e56; border-color:#345e56; }
+.game-appearance-note { margin:0 0 12px; color:var(--dim); font-size:12px; }
+
 /*@@SPY_WEB_CSS@@*/
 /* Railway map and its controls share the available height, including phones. */
 #gmain:has(.tl-map){max-height:calc(90vh - 180px)}
@@ -4178,6 +4182,21 @@ function renderGames(){                        // 侧栏房间速览
       openGamePanel(r.room_id)};
     box.appendChild(d);});
 }
+// A browser-wide appearance preference. It never changes room creation or game state.
+const GAME_APPEARANCE_KEY = "fish.game.appearance";
+function gameAppearance(){
+  return document.body.dataset.gameAppearance==="anime"?"anime":"plain";
+}
+function setGameAppearance(mode){
+  const next=mode==="anime"?"anime":"plain";
+  document.body.dataset.gameAppearance=next;
+  try{localStorage.setItem(GAME_APPEARANCE_KEY,next);}catch(e){}
+  document.querySelectorAll("[data-game-appearance-choice]").forEach(b=>
+    b.setAttribute("aria-pressed",String(b.dataset.gameAppearanceChoice===next)));
+  if($("#glGames"))renderLobby();
+}
+try{setGameAppearance(localStorage.getItem(GAME_APPEARANCE_KEY));}
+catch(e){setGameAppearance("plain");}
 // ---- 大厅 ----
 function gameLobby(){
   uxSelectNavigation('game');
@@ -4191,6 +4210,10 @@ function gameLobby(){
   c.innerHTML="<div style='font-weight:900;font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;color:#3d3a54'>"
     +"<span>🃏 桌游小屋 <span style='font-size:11px;color:var(--dim);font-weight:500'>—— 摸鱼开一局</span></span>"
     +"<span style='cursor:pointer;font-size:15px' onclick='closeLobby()' title='关闭'>✕</span></div>"
+    +"<div class='game-appearance' role='group' aria-label='全局桌游外观'>"
+    +"<span>桌游外观</span><button class='gbtn' type='button' data-game-appearance-choice='plain'>普通入口</button>"
+    +"<button class='gbtn' type='button' data-game-appearance-choice='anime'>二次元入口</button></div>"
+    +"<div class='game-appearance-note'>本浏览器记住选择 · 双风格牌桌目前支持《谁是卧底》</div>"
     +"<div class='gsec'>🎲 游戏列表（点击卡片创建房间）</div>"
     +"<div style='display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px'>"
     +"<label style='flex:1;min-width:150px'>名称/ID <input id='glQuery' type='search' placeholder='中文名或游戏 id' style='width:100%;box-sizing:border-box'></label>"
@@ -4199,6 +4222,10 @@ function gameLobby(){
     +"<div id='glCount' style='font-size:12px;color:var(--dim);margin-bottom:6px' aria-live='polite'></div><div id='glGames'></div>"
     +"<div style='height:12px'></div><div class='gsec'>🕹 进行中的房间</div><div id='glRooms'></div>";
   m.appendChild(c);document.body.appendChild(m);
+  for(const b of c.querySelectorAll("[data-game-appearance-choice]")){
+    b.setAttribute("aria-pressed",String(b.dataset.gameAppearanceChoice===gameAppearance()));
+    b.onclick=()=>setGameAppearance(b.dataset.gameAppearanceChoice);
+  }
   const query=$("#glQuery"),players=$("#glPlayers");
   query.value=state.glQuery;players.value=state.glPlayers;
   query.oninput=()=>{state.glQuery=query.value;renderLobby()};
@@ -4236,8 +4263,9 @@ function renderLobby(){
     const cover=art.length?art:pastels[pi];
     const grad="linear-gradient(135deg,"+cover[0]+","+cover[1]+")";
     const c=document.createElement("div");c.className="gcard";c.dataset.game=name;
-    const imageURL=(gallery.covers||{})[name]||"";
-    c.innerHTML="<div class='gallery-cover' style='background:"+grad+"'>"
+    const imageURL=gameAppearance()==="anime"&&name!=="spy"?((gallery.covers||{})[name]||""):"";
+    const coverBackground=gameAppearance()==="plain"?"#e9efec":grad;
+    c.innerHTML="<div class='gallery-cover' style='background:"+coverBackground+"'>"
       +(imageURL?"<img data-gallery-cover src='"+esc(imageURL)+"' loading='lazy' decoding='async' alt=''>":"")
       +"<img class='gallery-fallback' "+(imageURL?"hidden ":"")+"src='"+gArt(name,30)+"' width='30' height='30' style='border-radius:10px;box-shadow:0 2px 6px rgba(120,80,40,.35);background:#fff' alt=''></div>"
       +"<b style='font-size:14px;color:#3d3a54'>"+esc(g.label||name)+"</b>"

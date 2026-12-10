@@ -6,7 +6,6 @@ WEB_JS = CARDS_PENDING_JS + r"""
 const SpyWeb = (() => {
   const tables = new Map();
   const colors = ['#63ad9e', '#a88bd4', '#d6a55e', '#7fae82', '#79a6cb', '#cc8a9d'];
-  const art = '/game-art/spy-';
   const seatsPerPage = colors.length;
 
   function element(tag, className, text) {
@@ -48,13 +47,10 @@ const SpyWeb = (() => {
       && previous.state?.revision > next.state?.revision;
   }
 
-  function picture(file, width, height) {
-    const image = element('img', 'spy-image');
-    image.src = art + file + '.webp';
-    image.alt = '';
-    image.width = width;
-    image.height = height;
-    return image;
+  function ornament(className, text) {
+    const mark = element('span', className, text);
+    mark.setAttribute('aria-hidden', 'true');
+    return mark;
   }
 
   function mount(main) {
@@ -78,7 +74,7 @@ const SpyWeb = (() => {
     paper.append(copy, form, feedback);
     const rail = element('aside', 'spy-rail');
     const navigation = element('div', 'spy-seat-nav');
-    stage.append(picture('roundtable', 768, 768), paper, seats);
+    stage.append(ornament('spy-dial'), paper, seats);
     root.append(stage, navigation, rail);
     main.replaceChildren(root);
     const view = {root, stage, seats, copy, form, input, stamp, feedback, rail, navigation, composing:false};
@@ -117,7 +113,7 @@ const SpyWeb = (() => {
 
   function waiting(main, room) {
     const stage = element('section', 'spy-board spy-waiting');
-    stage.append(picture('roundtable', 768, 768));
+    stage.append(ornament('spy-dial'));
     const paper = element('div', 'spy-paper');
     paper.append(element('h3', '', '等待入席'),
       element('p', '', room.players.length + ' 人入席 · 4 人即可开始'));
@@ -264,6 +260,7 @@ const SpyWeb = (() => {
     const start = table.page * seatsPerPage;
     const displayed = allSeats.slice(start, start + seatsPerPage);
     const points = positions(displayed.length);
+    marker.dataset.seatCount = String(displayed.length);
     const votes = publicFrame.last_ballot?.counts || {};
     const tally = Boolean(publicFrame.last_ballot && (table.tab === 'ballot' || ending));
     displayed.forEach((player, index) => {
@@ -293,7 +290,7 @@ const SpyWeb = (() => {
       seat.style.setProperty('--spy-seat-mobile-x', mobileX + '%');
       seat.style.top = points[index][1] + '%';
       const portrait = element('span', 'spy-portrait');
-      portrait.append(picture('seat-' + (seatNumber % seatsPerPage + 1), 256, 256));
+      portrait.append(ornament('spy-seat-number', String(seatNumber + 1).padStart(2, '0')));
       if (status === 'reveal' && publicFrame.spy_uid === player) portrait.append(element('b', 'spy-mark', '卧底'));
       else if (hasWord && privateFrame.revision === revision && voted && privateFrame.own_vote === player) {
         portrait.append(element('b', 'spy-mark', '票'));
@@ -419,10 +416,7 @@ const SpyWeb = (() => {
         paint();
         view.rail.querySelector('button')?.focus({preventScroll:true});
       });
-      const illustration = element('span', 'spy-word-art');
-      illustration.style.backgroundPositionX = table.hidden ? '100%' : privateFrame.role === 'spy' ? '0%' : '50%';
-      illustration.setAttribute('aria-hidden', 'true');
-      hand.append(illustration);
+      hand.append(ornament('spy-word-art', table.hidden ? '◇' : '✦'));
       const label = element('span', 'spy-hand-copy');
       label.append(element('small', '', table.hidden ? '词卡已遮住' : privateFrame.role === 'spy' ? '卧底 · 私密词' : '平民 · 私密词'),
         element('strong', '', table.hidden ? '翻开词卡' : privateFrame.word));
@@ -470,11 +464,22 @@ body.hasBgArt #gpanel.spy-room > .card,
   isolation: isolate; min-width: 0; overflow: hidden; border-radius: 9px;
   background: #271e24;
 }
-.spy-stage > .spy-image {
-  display: block; position: absolute; width: min(100%, 650px); height: 100%;
-  left: 50%; transform: translateX(-50%); object-fit: contain; z-index: -1;
-  mask-image: radial-gradient(ellipse, #000 64%, transparent 77%);
+/* The illustrated mode uses an original, cel-style night dial instead of portraits. */
+.spy-dial {
+  display:block; position:absolute; inset:7% auto auto 50%; width:min(76%, 535px);
+  aspect-ratio:1; transform:translateX(-50%); z-index:-1; pointer-events:none;
+  border:1px solid #91a5eb75; border-radius:50%;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 58%, #7d92df30 58.3% 58.6%, transparent 59%),
+    repeating-conic-gradient(from 0deg, #9cadf17a 0deg 1deg, transparent 1deg 30deg),
+    linear-gradient(155deg, #202649, #141d31 55%, #312743);
+  box-shadow:0 0 0 8px #98aaf119, inset 0 0 48px #8f88e046;
 }
+.spy-dial::before {
+  content:""; position:absolute; inset:4%; border-radius:50%; border:1px solid #b5c0f348;
+  background:linear-gradient(149deg, #293351, #192139 63%, #322a46);
+}
+.spy-seat-number { display:grid; place-items:center; height:100%; font:800 22px/1 ui-monospace,monospace; }
 .spy-seats, .spy-seat-layer { position: absolute; inset: 0; pointer-events: none; }
 #gpanel .spy-seat {
   --spy-portrait-size: clamp(68px, 8vw, 100px);
@@ -491,10 +496,10 @@ body.hasBgArt #gpanel.spy-room > .card,
   background: #4d3837; border: 3px solid var(--spy-seat-color);
   box-shadow: 0 0 0 3px #362731, 0 5px 11px #170f15c9;
 }
-.spy-portrait > img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: contain; }
+
 .spy-speaking .spy-portrait, .spy-seat:enabled .spy-portrait { box-shadow: 0 0 0 3px #f3d899, 0 5px 19px #d1a1588a; }
 .spy-seat:enabled:hover .spy-portrait, .spy-seat:focus-visible .spy-portrait { border-color: #fff0be; }
-.spy-out .spy-portrait > img { filter: grayscale(.85) brightness(.65); }
+.spy-out .spy-seat-number { opacity:.62; }
 .spy-seat-name {
   display: block; max-width: 100%; padding: 3px 9px; border-radius: 5px;
   background: #2d2023ed; border: 1px solid var(--spy-seat-color); color: #fff0d7;
@@ -558,7 +563,10 @@ body.hasBgArt #gpanel.spy-room > .card,
 }
 .spy-word-art {
   display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 5px;
-  background: url("/game-art/spy-word-cards.webp") no-repeat; background-size: 300% 100%;
+  display:grid; place-items:center; color:#d9dbff; font-size:34px;
+  border:1px solid #8e89c0; background:
+  repeating-linear-gradient(135deg,#ccd1ff14 0 1px,transparent 1px 13px),
+  radial-gradient(ellipse at top,#575481,#24263d);
 }
 .spy-hand-copy { display: flex; flex-direction: column; gap: 3px; padding: 2px 4px; min-width: 0; }
 .spy-hand-copy small, .spy-hand-hide { font-size: 12px; color: #e5c89f; }
@@ -572,7 +580,7 @@ body.hasBgArt #gpanel.spy-room > .card,
 .spy-reveal-word > small, .spy-reveal-word > strong { display: block; overflow-wrap: anywhere; }
 .spy-reveal-word > small { color: #6f4d4c; }
 .spy-waiting { position: relative; display: block; height: 350px; overflow: hidden; }
-.spy-waiting > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.spy-waiting { isolation:isolate; }
 .spy-syncing { color: #f0d6b1; padding: 16px; }
 #gpanel .spy-board button:focus-visible, #gpanel .spy-input:focus-visible { outline: 3px solid #edb75d; outline-offset: 2px; }
 @media (max-width: 680px) {
@@ -605,4 +613,79 @@ body.hasBgArt #gpanel.spy-room > .card,
   #gpanel .spy-seat { --spy-portrait-size: 50px; width: 63px; }
   .spy-paper { width: 50%; min-width: 140px; }
 }
+/* A quiet, non-illustrated companion layout. Both modes use the same controls. */
+body[data-game-appearance="plain"] #gpanel.spy-room { background:#18282480; }
+body[data-game-appearance="plain"] #gpanel.spy-room > .card {
+  background:#f7f9f6; color:#243831; border-color:#bdcfc5; box-shadow:0 14px 48px #0e1d1850;
+}
+body[data-game-appearance="plain"] #gpanel.spy-room #ghead { color:#263c33; }
+body[data-game-appearance="plain"] #gpanel.spy-room #ghead .gbtn,
+body[data-game-appearance="plain"] #gpanel .spy-page-button {
+  background:#edf3ef; border-color:#a7bcb1; color:#233a32;
+}
+body[data-game-appearance="plain"] .spy-board { background:#edf3ef; color:#233a32; border-color:#c0d0c6; }
+body[data-game-appearance="plain"] .spy-stage {
+  display:flex; flex-direction:column; gap:16px; height:auto; min-height:0;
+  padding:16px; background:#e6ede8; overflow:visible;
+}
+body[data-game-appearance="plain"] .spy-dial { display:none; }
+body[data-game-appearance="plain"] .spy-paper {
+  position:relative; inset:auto; transform:none; width:auto; min-width:0;
+  color:#263831; background:#fff; border-color:#c0d0c6; box-shadow:none;
+}
+body[data-game-appearance="plain"] .spy-paper-title,
+body[data-game-appearance="plain"] .spy-paper-label,
+body[data-game-appearance="plain"] .spy-quote-name,
+body[data-game-appearance="plain"] .spy-seat-nav,
+body[data-game-appearance="plain"] .spy-no-word { color:#34564b; }
+body[data-game-appearance="plain"] .spy-seats { position:static; }
+body[data-game-appearance="plain"] .spy-seat-layer {
+  position:static; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;
+}
+body[data-game-appearance="plain"] .spy-seat-layer[data-seat-count="4"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+body[data-game-appearance="plain"] #gpanel .spy-seat {
+  --spy-portrait-size:36px; position:static; transform:none; width:auto; min-width:0; padding:8px 3px;
+  color:#263831; background:#f9fbf9; border:1px solid #c2d1c8; border-radius:7px;
+}
+body[data-game-appearance="plain"] #gpanel .spy-seat:enabled { border-color:#417569; background:#e3f2eb; }
+body[data-game-appearance="plain"] .spy-portrait { color:#314d43; background:#e2eee7; box-shadow:none; border:1px solid #a5bcaf; }
+body[data-game-appearance="plain"] .spy-seat-number { font-size:15px; }
+body[data-game-appearance="plain"] .spy-seat-name { border:0; background:none; color:#20362e; }
+body[data-game-appearance="plain"] .spy-seat-name small { color:#34564b; }
+body[data-game-appearance="plain"] .spy-seat-status { background:#e6efe9; color:#34564b; }
+body[data-game-appearance="plain"] .spy-speaking .spy-seat-status { background:#316653; color:#fff; }
+body[data-game-appearance="plain"] .spy-quote { border-color:#c0d0c6; }
+body[data-game-appearance="plain"] #gpanel .spy-input { background:#fff; border-color:#a5bcaf; color:#243831; }
+body[data-game-appearance="plain"] #gpanel .spy-seal { background:#316653; color:#fff; border:0; border-radius:7px; box-shadow:none; }
+body[data-game-appearance="plain"] #gpanel .spy-word-card {
+  color:#20362e; background:#fcfdfb; border-color:#a5bcaf; box-shadow:none;
+}
+body[data-game-appearance="plain"] .spy-word-art {
+  aspect-ratio:2; color:#34564b; background:#e1eee7; border-color:#aec6b9; font-size:23px;
+}
+body[data-game-appearance="plain"] .spy-hand-copy small,
+body[data-game-appearance="plain"] .spy-hand-hide { color:#34564b; }
+body[data-game-appearance="plain"] .spy-waiting { height:auto; padding:14px; }
+@media (max-width:680px) {
+  body[data-game-appearance="plain"] .spy-stage { gap:10px; padding:8px; }
+  .spy-dial { inset-block-start:13%; width:82%; }
+}
+/* Illustrated palette: ink blue, lilac and twilight, not the previous gold-and-face collage. */
+body[data-game-appearance="anime"] .spy-stage { background:radial-gradient(ellipse at 53% 40%,#27314d,#141929); }
+body[data-game-appearance="anime"] .spy-board { background:#1c2032; border-color:#626489; }
+body[data-game-appearance="anime"] .spy-portrait { color:#f3edff; background:#313a5e; }
+body[data-game-appearance="anime"] .spy-paper { background:#eceafa; border-color:#aca5cf; box-shadow:0 6px 15px #10122496; }
+body[data-game-appearance="anime"] #gpanel.spy-room > .card { background:#1c1b2b; border-color:#77749d; }
+body[data-game-appearance="anime"] #gpanel.spy-room #ghead { color:#e4e6ff; }
+body[data-game-appearance="anime"] #gpanel.spy-room #ghead .gbtn,
+body[data-game-appearance="anime"] #gpanel .spy-page-button,
+body[data-game-appearance="anime"] #gpanel .spy-word-card {
+  background:#2b2d48; color:#f1edff; border-color:#8886b9;
+}
+body[data-game-appearance="anime"] #gpanel .spy-word-card { box-shadow:inset 0 0 0 3px #4f4c7150,0 7px 18px #111123a0; }
+body[data-game-appearance="anime"] .spy-hand-copy small,
+body[data-game-appearance="anime"] .spy-hand-hide { color:#ccc9ec; }
+body[data-game-appearance="anime"] .spy-seat-name { background:#242942; color:#f4f1ff; }
+body[data-game-appearance="anime"] #gpanel .spy-input { background:#f8f6ff; border-color:#a5a0c4; }
+body[data-game-appearance="anime"] #gpanel .spy-seal { background:#535683; border-color:#8e9ac8; color:#fff; }
 """

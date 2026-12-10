@@ -22,7 +22,7 @@ function drawButton(page, index) {
 }
 
 async function main() {
-  const browser = await chromium.launch({headless:true, args:['--disable-background-networking','--disable-sync']});
+  const browser = await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined, args:['--disable-background-networking','--disable-sync']});
   try {
     async function player(name, mobile=false) {
       const context = await browser.newContext({
@@ -76,6 +76,7 @@ async function main() {
     }
     async function join(p, rid, label) {
       await lobby(p);
+      if (p.mobile) await p.page.getByRole('button',{name:'二次元入口'}).click();
       await p.page.locator('#glRooms > div').filter({hasText:'（'+rid+'）'})
         .getByRole('button',{name:label,exact:true}).click();
       await p.page.waitForFunction(({rid,uid}) => state.groom===rid && state.gst?.room?.room_id===rid
@@ -96,7 +97,7 @@ async function main() {
       const viewport = p.page.viewportSize();
       const identity = await p.page.evaluate(() => ({
         room:state.gst.room.room_id, round:state.gst.room.round, seq:state.gst.state.seq,
-        viewer:state.uid, current:state.gst.state.turn_uid, scrollWidth:document.documentElement.scrollWidth,
+        appearance:document.body.dataset.gameAppearance, viewer:state.uid, current:state.gst.state.turn_uid, scrollWidth:document.documentElement.scrollWidth,
         tableWidth:Math.round(document.querySelector('#gpanel .mp-table').getBoundingClientRect().width)
       }));
       assert.ok(identity.scrollWidth <= viewport.width, 'page overflow at '+viewport.width);
@@ -108,7 +109,7 @@ async function main() {
     }
     async function session(count, prefix) {
       const players=[];
-      for(let i=0;i<count;i++) players.push(await player(prefix+labels[i],i===1));
+      for(let i=0;i<count;i++) players.push(await player(count===2 ? ['青禾','小满'][i] : prefix+labels[i],i===1));
       const [host] = players;
       const spectator=await player(prefix+'合成旁观',true);
       await lobby(host);
@@ -215,7 +216,13 @@ async function main() {
       let allowRequest, routed;
       if (options.proof) {
         assert.equal(actor.uid,host.uid);
+        assert.equal(await actor.page.locator('.mp-noir').count(),0);
+        assert.equal(await target.page.locator('.mp-noir').count(),1);
         await shot(actor,'desktop-start','opening');
+        await shot(target,'anime-mobile-start','opening');
+        await target.page.setViewportSize({width:1360,height:900});
+        await shot(target,'anime-desktop-start','opening');
+        await target.page.setViewportSize({width:390,height:844});
         await actor.page.setViewportSize({width:390,height:844});
         await shot(actor,'mobile-start','opening');
         await actor.page.setViewportSize({width:1360,height:900});
@@ -293,6 +300,7 @@ async function main() {
         await shot(actor,'mobile-pair','confirmed pair');
         await actor.page.setViewportSize({width:1360,height:900});
         await shot(actor,'desktop-pair','confirmed pair');
+        await shot(target,'anime-mobile-pair','confirmed pair');
         await shot(spectator,'mobile-spectator','spectator');
       }
       return after.s;
@@ -335,7 +343,20 @@ async function main() {
 
       const two=await session(2,'两人');
       const secondPlan=cfg.plans[2][0];
-      for(let i=0;i<secondPlan.length;i++) await pull(two,1,i,secondPlan[i],{keyboard:i===0});
+      for(let i=0;i<secondPlan.length;i++) {
+        await pull(two,1,i,secondPlan[i],{keyboard:i===0});
+        if (i===0) {
+          const [plain,anime]=two.players;
+          await shot(plain,'duel-plain-desktop','first draw');
+          await shot(anime,'duel-anime-mobile','first draw');
+          await anime.page.setViewportSize({width:1360,height:900});
+          await shot(anime,'duel-anime-desktop','first draw');
+          await anime.page.setViewportSize({width:390,height:844});
+          await plain.page.setViewportSize({width:390,height:844});
+          await shot(plain,'duel-plain-mobile','first draw');
+          await plain.page.setViewportSize({width:1360,height:900});
+        }
+      }
       await two.host.page.waitForFunction(()=>state.gst?.room.status==='ended');
       const finalTwo = await snapshot(two.host);
       assert.ok(finalTwo.s.loser_uid);

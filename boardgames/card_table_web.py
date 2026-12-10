@@ -7,7 +7,25 @@ const CardTableWeb = (() => {
   const gemColors=['o','d','r','e','s'];
   const gemNames={o:'黑玛瑙',d:'白钻石',r:'红宝石',e:'祖母绿',s:'蓝宝石',g:'黄金'};
   const tierNames={1:'矿场',2:'工坊',3:'商贸城市'};
-  const jewelFiles={1:'gemcity-tier1.webp?v=anime-v1',2:'gemcity-tier2.webp?v=anime-v1',3:'gemcity-tier3.webp?v=anime-v1'};
+  const animeTierNames={1:'到货',2:'工坊',3:'精品'};
+  // Each row names the 20 atlas cells in rule art-index order.
+  const nightMarketNames={
+    1:['玄石裂脉','虎纹黑玛瑙','黑石吊场','偷矿小车',
+       '夹缝白钻','晨辉白钻','溪边筛钻','白钻吊篮',
+       '岩缝红宝','赤壁矿场','疾走红矿车','热气红晶洞',
+       '树根玉脉','翠晶满篮','四方绿矿场','薄荷矿车',
+       '蓝晶灯坑','蓝宝淘洗盘','插旗蓝矿场','蓝晶出洞车'],
+    2:['黑曜踏轮机','玛瑙小黑猫','黑石珠宝匣','乌珠项链铺',
+       '白钻抛光台','白钻镶戒台','白钻玻璃柜','白钻耳饰铺',
+       '炉边夹红宝','红晶打磨台','红宝双门柜','丝绒红宝盒',
+       '玉兽雕刻台','祖母绿戒台','薄荷翡翠柜','玉坠小窗',
+       '蓝宝飞轮锯','蓝晶浮雕坊','蓝宝柜台铃','钴蓝风铃铺'],
+    3:['黑曜拍卖台','玛瑙行会楼','黑曜拱廊','玄石阶顶楼',
+       '白钻三窗行','晶钻金库','白钻钟楼','白钻门廊宫',
+       '红宝灯市','红宝阶顶楼','红晶议价厅','红宝矿业所',
+       '翡翠阶梯宫','绿瓦宝石行','翠晶玻璃穹顶','长腿翠宝塔',
+       '钴蓝转角行','蓝宝码头楼','深蓝三顶宫','蓝晶叠台塔'],
+  };
   const loveNames={1:'护卫',2:'牧师',3:'男爵',4:'侍女',5:'王子',6:'国王',7:'伯爵夫人',8:'公主'};
   const loveEffects={1:'猜中目标持牌即可淘汰',2:'查看一名目标的持牌',3:'与目标比较持牌点数',4:'获得侍女保护',5:'令目标弃牌并重新摸牌',6:'与目标交换持牌',7:'与公主同持时必须弃出',8:'弃出公主即刻出局'};
   const sources=new Map();
@@ -41,12 +59,18 @@ const CardTableWeb = (() => {
     if(!row.children.length)row.appendChild(node('span','ct-free','0'));
     return row;
   }
-  function jewel(color){
-    const index=[...gemColors,'g'].indexOf(color);
-    const e=index>=0?art('gemcity-jewels.webp?v=anime-v1',index,3,2,gemNames[color]):node('span');
-    e.className='ct-jewel ct-jewel-'+color;
+  function gemSkin(){return typeof gameAppearance==='function'&&gameAppearance()==='anime'?'anime':'plain';}
+  function jewel(color,mode=gemSkin()){
+    const e=node('span','ct-cut ct-cut-'+(gemNames[color]?color:'neutral'));
+    if(mode==='anime')e.classList.add('ct-sticker-cut');
     e.setAttribute('role','img');e.setAttribute('aria-label',gemNames[color]||'宝石');
-    e.appendChild(node('i','ct-jewel-core'));return e;
+    e.appendChild(node('i','ct-cut-stone'));return e;
+  }
+  function slime(pose){
+    const badge=node('span','ct-slime ct-slime-'+pose);
+    badge.setAttribute('aria-hidden','true');
+    badge.append(node('i','ct-slime-face'),jewel('r','anime'));
+    return badge;
   }
   function gemCost(tokens){
     const row=node('span','ct-cost ct-jewel-cost');
@@ -54,9 +78,8 @@ const CardTableWeb = (() => {
       const count=Number((tokens||{})[c])||0;if(count<=0)continue;
       const chip=node('span','ct-price-coin ct-coin-'+c);chip.dataset.gem=c;
       chip.setAttribute('aria-label',gemNames[c]+' '+count);chip.title=gemNames[c]+' × '+count;
-      chip.append(node('i','ct-coin-facet ct-jewel-'+c),node('b','',String(count)));row.appendChild(chip);
+      chip.append(node('i','ct-coin-facet'),node('b','',String(count)));row.appendChild(chip);
     }
-    if(row.children.length>2)row.classList.add('ct-cost-many');
     if(!row.children.length)row.appendChild(node('span','ct-free','0'));
     return row;
   }
@@ -68,28 +91,52 @@ const CardTableWeb = (() => {
     return card.art_set==='jewel-v2'&&[1,2,3].includes(tier)&&Number.isInteger(card.art)
       &&card.art>=0&&card.art<20&&Math.floor(card.art/4)===gemColors.indexOf(card.disc);
   }
-  function cardName(card,tier){
-    return jewelCard(card,tier)&&card.title?card.title:
-      (gemColors.includes(card.disc)?gemNames[card.disc]:'宝石')+' · '+(tierNames[tier]||'发展卡');
+  function cardName(card,tier,mode=gemSkin()){
+    if(jewelCard(card,tier)){
+      if(mode==='anime')return nightMarketNames[tier][card.art];
+      if(card.title)return card.title;
+    }
+    return (gemColors.includes(card.disc)?gemNames[card.disc]:'宝石')+' · '+(tierNames[tier]||'发展卡');
   }
   function development(card,options){
     options=options||{};const tier=Number(card.tier)||options.tier||1;
-    const title=cardName(card,tier),validArt=jewelCard(card,tier);
+    const mode=options.mode||gemSkin(),validArt=jewelCard(card,tier);
+    const title=cardName(card,tier,mode);
     const wrap=node('article','ct-development');wrap.dataset.title=title;wrap.dataset.discount=card.disc;
+    if(validArt)wrap.dataset.cardId=tier+'-'+card.art;
     const face=node(options.onSelect||options.onBuy||options.onView?'button':'div','ct-face');
     if(options.onSelect){face.type='button';face.onclick=options.onSelect;face.setAttribute('aria-label','选择 '+title);face.setAttribute('aria-pressed',String(!!options.selected));}
     else if(options.onView){face.type='button';face.onclick=options.onView;face.setAttribute('aria-label','欣赏 '+title);}
     else if(options.onBuy){face.type='button';face.disabled=!options.canBuy;face.onclick=options.onBuy;face.setAttribute('aria-label','购买 '+title);}
-    const image=validArt?art(jewelFiles[tier],card.art,4,5,title):node('div','ct-art ct-neutral ct-neutral-'+card.disc);
+    const anime=mode==='anime';
+    let image;
+    if(validArt){
+      if(anime)image=art('gemcity-night-market-'+tier+'.webp',card.art,4,5,title);
+      else if(tier===2&&(card.art===10||card.art===11)){
+        image=art('gemcity-plain-ruby-shop.webp',card.art-10,2,1,title);
+        image.dataset.art=String(card.art);
+      }else image=art('gemcity-plain-v3-'+tier+'.webp',card.art,4,5,title);
+      image.classList.add('ct-illustrated-card');
+    }else{
+      image=node('div','ct-art ct-neutral ct-neutral-'+card.disc);
+    }
     image.setAttribute('role','img');image.setAttribute('aria-label',title);
     const discountColor=gemColors.includes(card.disc)?card.disc:null;
-    image.appendChild(jewel(discountColor));
+    const emblem=jewel(discountColor,mode);
+    emblem.classList.add('ct-card-emblem');
+    image.appendChild(emblem);
     const head=node('div','ct-card-head');
     if(Number(card.pts)>0)head.appendChild(node('b','ct-points',String(card.pts)));
     const discount=node('span','ct-discount');discount.title='永久 '+(gemNames[discountColor]||'宝石')+' +1';
-    discount.setAttribute('aria-label',discount.title);discount.appendChild(jewel(discountColor));
-    head.appendChild(discount);image.append(head,gemCost(card.cost),node('strong','ct-card-name',title));face.appendChild(image);
+    discount.setAttribute('aria-label',discount.title);discount.appendChild(jewel(discountColor,mode));
+    head.appendChild(discount);image.appendChild(head);
+    const caption=node('div','ct-card-caption');
+    caption.append(node('strong','ct-card-name',title),gemCost(card.cost));
+    face.append(image,caption);
     wrap.classList.toggle('ct-selected',!!options.selected);wrap.classList.toggle('ct-affordable',!!options.canBuy);
+    if(options.onSelect){
+      const mark=node('span','ct-card-mark');mark.setAttribute('aria-hidden','true');face.appendChild(mark);
+    }
     if(options.onView)face.appendChild(node('span','ct-view-label','点击欣赏'));
     wrap.appendChild(face);
     if(options.onReserve){const reserve=node('button','ct-reserve',options.reserveFull?'保留已满':'保留');reserve.type='button';reserve.disabled=!options.canReserve;reserve.onclick=options.onReserve;reserve.setAttribute('aria-label','保留 '+title);wrap.appendChild(reserve);}
@@ -107,7 +154,7 @@ const CardTableWeb = (() => {
   function personal(box,s,afford,send,controls){
     if(!owned('gemcity',s))return;
     const pv=state.gpriv||{},myTurn=canAct('gemcity',s,s.turn_uid);
-    const section=node('section','ct-personal');
+    const section=node('section','ct-personal');section.setAttribute('aria-label','我的保留卡与藏册');
     const album=node('details','ct-album');
     const collection=Array.isArray(pv.collection)?pv.collection:[];
     const count=Array.isArray(pv.collection)?collection.length:(Number(pv.cards)||0);
@@ -129,33 +176,27 @@ const CardTableWeb = (() => {
     album.append(grid,view);album.ontoggle=()=>{if(album.isConnected){state.ctAlbumOpen=album.open?key:null;summary.textContent='我的藏册 · '+count+' 张 · '+(album.open?'收起':'展开浏览');}};
     const previous=state.ctViewedCard;
     if(previous&&previous.context===key&&collection[previous.index]&&identity(collection[previous.index])===previous.identity)show(previous.index);
-    section.appendChild(album);
     const reserved=Array.isArray(pv.reserved)?pv.reserved:[];
-    if(reserved.length){
-      section.appendChild(node('h3','ct-section-title','我的保留卡 · '+reserved.length+'/3'));
-      const row=node('div','ct-reserved-grid');
-      reserved.forEach((card,index)=>row.appendChild(development(card,{colors:s.colors,myTurn,canBuy:myTurn&&afford(card),
+    const head=node('div','ct-reserve-head');
+    head.appendChild(node('h3','ct-section-title','我的保留卡 · '+reserved.length+'/3'));
+    if(gemSkin()==='anime')head.appendChild(slime('parcel'));
+    section.appendChild(head);
+    const row=node('div','ct-reserved-grid');
+    for(let index=0;index<3;index++){
+      const card=reserved[index];
+      if(!card){
+        const slot=node('div','ct-reserved-slot');slot.appendChild(node('span','ct-slot-icon','◇'));
+        slot.setAttribute('aria-label','空预留位置');row.appendChild(slot);continue;
+      }
+      row.appendChild(development(card,{colors:s.colors,myTurn,canBuy:myTurn&&afford(card),
         selected:controls&&controls.selected(index,card),onSelect:controls?()=>controls.select(index,card):null,
-        onBuy:()=>send({op:'buy_res',idx:index})})));
-      section.appendChild(row);
+        onBuy:()=>send({op:'buy_res',idx:index})}));
     }
-    box.appendChild(section);
-  }
-  function patrons(box,s,discount){
-    const section=node('section','ct-patrons-section');section.appendChild(node('h3','ct-section-title','贵宾 · 发展卡折扣达到门槛即可获邀'));
-    const row=node('div','ct-patrons');
-    (s.nobles||[]).forEach((threshold,index)=>{
-      const title=(s.noble_titles||[])[index]||('贵宾 '+(index+1));
-      const card=node('article','ct-patron');const image=art('gemcity-patrons.webp?v=anime-v1',(s.noble_art||[])[index],5,1,title);
-      card.append(image,node('strong','ct-card-name',title),cost(threshold,s.colors));
-      const ready=Object.entries(threshold).every(([color,count])=>(discount[color]||0)>=count);
-      card.appendChild(node('small','ct-patron-status',ready?'门槛已达':'门槛'));row.appendChild(card);
-    });
-    section.appendChild(row);box.appendChild(section);
+    section.append(row,album);box.appendChild(section);
   }
   function gemcity(box,s){
-    box.appendChild(gTitle('gemcity','璀璨宝石 · 珠宝商会'));
-    const table=node('div','ct-table ct-gemcity');box.appendChild(table);
+    const mode=gemSkin(),anime=mode==='anime';
+    const table=node('div','ct-table ct-gemcity ct-gem-'+mode);table.dataset.gemAppearance=mode;box.appendChild(table);
     const me=state.uid,token=state.token,room=state.gst&&state.gst.room;
     const roomId=room&&room.room_id,gameRound=room&&room.round;
     const mine=owned('gemcity',s),myTurn=canAct('gemcity',s,s.turn_uid);
@@ -178,10 +219,18 @@ const CardTableWeb = (() => {
     const top=node('header','ct-table-top');
     const status=s.winner_uid!=null?'胜者 · '+gnick(s.winner_uid):s.status==='ended'?'本局结束':
       (myTurn?'你的回合':'轮到 '+gnick(s.turn_uid));
-    top.append(node('strong','ct-turn',status),node('span','ct-table-goal',s.win_pts?'目标 '+s.win_pts+' 声望':'珠宝发展 · 永久折扣'));
+    const brand=node('div','ct-gem-brand');
+    const brandText=node('div','ct-gem-brandcopy');
+    brandText.append(node('h2','','璀璨宝石'),node('small','',anime?'史莱姆珠宝夜市':'珠宝商的牌桌'));
+    if(!anime)brand.appendChild(jewel('d',mode));
+    brand.appendChild(brandText);
+    const turn=node('div','ct-gem-turn');
+    turn.append(node('strong','ct-turn',status),node('span','ct-table-goal',s.win_pts?'目标 '+s.win_pts+' 声望':'发展卡 · 永久折扣'));
+    top.append(brand,turn);
     table.appendChild(top);
-    const scene=node('div','ct-gem-scene'),market=node('section','ct-market'),aside=node('aside','ct-gem-aside');
-    market.setAttribute('aria-label','三级发展卡市场');scene.append(market,aside);table.appendChild(scene);
+    const market=node('section','ct-market');
+    market.setAttribute('aria-label','三级发展卡市场');
+    table.appendChild(market);
     const cardNodes=[],bankNodes=[];
     function select(kind,tier,idx,card){
       if(!live()||move.busy)return;
@@ -192,7 +241,8 @@ const CardTableWeb = (() => {
     for(const tier of [3,2,1]){
       const band=node('div','ct-tier'),deck=node('div','ct-tier-deck ct-tier-'+tier);
       const count=(s.deck_left||{})[tier];
-      deck.append(node('span','ct-tier-level','●'.repeat(tier)),node('b','',String(tier)),
+      const shortName=anime?animeTierNames[tier]:tier===3?'商贸':tierNames[tier];
+      deck.append(node('b','',String(tier)),node('span','ct-tier-level',shortName),
         node('small','ct-deck-count',Number.isInteger(count)?String(count):'—'));
       deck.title=tier+'级牌堆 · 剩余 '+(Number.isInteger(count)?count:'未提供');
       deck.setAttribute('aria-label',deck.title);band.appendChild(deck);
@@ -206,8 +256,10 @@ const CardTableWeb = (() => {
       }
       band.appendChild(row);market.appendChild(band);
     }
-    const bankSection=node('section','ct-bank');bankSection.appendChild(node('h3','ct-section-title','珠宝银行'));
-    const bankRow=node('div','ct-bank-row');bankSection.appendChild(bankRow);aside.appendChild(bankSection);
+    const bankSection=node('section','ct-bank'),bankHead=node('div','ct-bank-head');
+    bankHead.appendChild(node('h3','ct-section-title',anime?'柜台筹码':'公共筹码'));
+    if(anime)bankHead.appendChild(slime('reach'));
+    const bankRow=node('div','ct-bank-row');bankSection.append(bankHead,bankRow);table.appendChild(bankSection);
     for(const color of [...gemColors,'g']){
       const button=node(color==='g'?'div':'button','ct-bank-chip');button.dataset.gem=color;
       button.append(jewel(color),node('b','ct-bank-count',String(Number(bank[color])||0)),node('small','ct-bank-name',gemNames[color]));
@@ -225,10 +277,12 @@ const CardTableWeb = (() => {
       bankNodes.push({button,color});bankRow.appendChild(button);
     }
     const patronsSection=node('section','ct-patrons-section');patronsSection.appendChild(node('h3','ct-section-title','贵宾'));
-    const patronsRow=node('div','ct-patrons');patronsSection.appendChild(patronsRow);aside.appendChild(patronsSection);
+    const patronsRow=node('div','ct-patrons');patronsSection.appendChild(patronsRow);table.appendChild(patronsSection);
     (s.nobles||[]).forEach((threshold,index)=>{
       const title=(s.noble_titles||[])[index]||('贵宾 '+(index+1));
-      const card=node('article','ct-patron'),image=art('gemcity-patrons.webp?v=anime-v1',(s.noble_art||[])[index],5,1,title);
+      const card=node('article','ct-patron'),image=node('div','ct-art ct-patron-seal');
+      const sealColor=gemColors[(Number((s.noble_art||[])[index])||index)%gemColors.length]||'d';
+      image.appendChild(jewel(sealColor,mode));
       const points=node('b','ct-patron-points',String(Number.isFinite(s.noble_points)?s.noble_points:3));
       image.append(points,node('strong','ct-card-name',title));
       card.append(image,gemCost(threshold));
@@ -238,7 +292,11 @@ const CardTableWeb = (() => {
     });
     const controls=node('section','ct-gem-tools');controls.setAttribute('aria-label','本手行动');
     const notice=node('div','ct-gem-notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-    const actions=node('div','ct-gem-actions');controls.append(notice,actions);table.appendChild(controls);
+    const actions=node('div','ct-gem-actions');
+    const receipt=node('div','ct-receipt');
+    if(anime)receipt.appendChild(slime('receipt'));
+    receipt.appendChild(notice);
+    controls.append(receipt,actions);table.appendChild(controls);
     function actionButton(label,cls,fn){const b=node('button','gbtn '+cls,label);b.type='button';b.onclick=fn;actions.appendChild(b);return b;}
     function send(action){
       if(!enabled())return;
@@ -291,11 +349,13 @@ const CardTableWeb = (() => {
     });
     function refresh(){
       const can=enabled(),pick=move.pick,card=getCard(pick),coins=move.coins;
+      controls.classList.toggle('ct-tools-active',!!card||coins.length>0||!!move.message||move.busy);
       notice.textContent=move.message||(move.busy?'正在提交这一手…':card?
         (pick.kind==='reserved'?'保留卡 · ':'已选 · ')+cardName(card,card.tier||pick.tier)
           +' · '+(Number(card.pts)||0)+' 声望'+(myTurn?(afford(card)?' · 可购买':' · 筹码不足'):' · 等待本人回合'):
         coins.length?'已选 '+coins.map(c=>gemNames[c]).join('、')+' · 确认后取 '+coins.length+' 颗':
-        myTurn?'点选一张牌或银行筹码，再确认本手行动。':mine?'等待本人回合 · 可浏览卡牌和藏册':'观战中 · 仅展示公开牌桌');
+        myTurn?(anime?'点选货架上的牌或柜台筹码，再确认。':'点选发展卡或公共筹码，再确认。'):
+        mine?'等待本人回合 · 可浏览卡牌和藏册':'观战中 · 仅展示公开牌桌');
       buy.hidden=!card;buy.disabled=!can||!card||!afford(card);
       reserve.hidden=!card||pick.kind!=='market';reserve.disabled=!can||reserved.length>=3;
       reserve.textContent=reserved.length>=3?'保留已满':'保留所选';
@@ -339,7 +399,7 @@ const CardTableWeb = (() => {
       // Keep selection updates local, preserving phone scroll position and focus.
       const findReserved=e=>{
         if(e.className&&e.className.split(' ').includes('ct-reserved-grid')){
-          Array.from(e.children).forEach((wrap,idx)=>cardNodes.push({wrap,kind:'reserved',tier:0,idx,card:reserved[idx]}));
+          Array.from(e.children).forEach((wrap,idx)=>{if(reserved[idx])cardNodes.push({wrap,kind:'reserved',tier:0,idx,card:reserved[idx]});});
         }else for(const child of e.children||[])findReserved(child);
       };findReserved(reservedGrid);
     }
@@ -462,7 +522,7 @@ const CardTableWeb = (() => {
     if(!row.children.length)row.appendChild(node('p','ct-empty','尚无公开弃牌'));
     publicSection.appendChild(row);
   }
-  return {cost,development,personal,patrons,owned,canAct,gemcity,lovelove};
+  return {cost,development,personal,owned,canAct,gemcity,lovelove};
 })();
 """
 
@@ -521,118 +581,372 @@ button.ct-role{cursor:pointer}button.ct-role:disabled{opacity:1;cursor:default}.
 .ct-love-peek{max-width:160px;padding:6px 10px 10px;background:#efe6f7;border:1px solid #c5acd9;border-radius:9px;margin:10px 0}.ct-love-peek .ct-section-title{color:#68477c}
 @media(max-width:560px){.ct-love{padding:9px}.ct-love-guess-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.ct-love-player-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ct-love button.ct-love-player{padding:6px;min-width:0}.ct-love-hand{gap:9px}.ct-love .ct-role .ct-card-name{font-size:13px}.ct-love-guess-grid .ct-card-name{font-size:11px!important}}
 
-/* Jewel table. All overrides are scoped so the Love Letter court keeps its layout. */
-#gpanel .card:has(.ct-gemcity){width:min(1120px,calc(100vw - 16px));box-sizing:border-box;padding:12px}
-#gmain:has(.ct-gemcity){max-height:calc(92vh - 130px)}
-.ct-gemcity{--ct-brass:#ddbd72;--ct-paper:#f9f0da;color:var(--ct-paper);padding:12px;box-sizing:border-box;border:1px solid #a48958;border-radius:12px;
-  background:radial-gradient(ellipse at 35% 20%,#624a57 0,#42313e 52%,#2b252f 100%);box-shadow:inset 0 0 35px #17121b88;isolation:isolate}
-.ct-table-top{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:9px}
-.ct-gemcity .ct-turn{color:#fff3d0;font-size:14px}.ct-table-goal{font-size:11px;color:#d5c6b2}
-.ct-gem-scene{display:grid;grid-template-columns:minmax(0,min(720px,calc(81.78dvh - 142px))) 174px;gap:15px;align-items:start;justify-content:center}
-.ct-market{min-width:0;display:flex;flex-direction:column;gap:10px}
-.ct-tier{display:flex;gap:9px;align-items:center;min-width:0}
-.ct-gemcity .ct-market-row{flex:1;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0;min-width:0}
-.ct-tier-deck{width:42px;flex:0 0 42px;align-self:stretch;max-height:170px;border:1px solid #ceae68;border-radius:6px;box-sizing:border-box;
-  background:linear-gradient(135deg,#417663,#1b4239);box-shadow:3px 3px 0 #d4bd83,5px 4px 0 #281d22;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#f5df9f}
-.ct-tier-2{background:linear-gradient(135deg,#bc9f5a,#69532f)}.ct-tier-3{background:linear-gradient(135deg,#59729d,#2b3656)}
-.ct-tier-deck>b{font:bold 28px/1 Georgia,serif}.ct-tier-level{font-size:7px;letter-spacing:2px}.ct-deck-count{font-size:12px;font-weight:700}
-.ct-gemcity .ct-development{position:relative;border:1px solid #e2c68b;border-radius:7px;background:#3a2930;overflow:hidden;box-shadow:0 3px 5px #140c18aa;min-width:0}
-.ct-gemcity .ct-development.ct-affordable{border:1px solid #ead59e}
-.ct-gemcity .ct-development.ct-selected{outline:3px solid #ffe184;outline-offset:1px;box-shadow:0 0 12px #ffde7a66}
-.ct-gemcity .ct-face,.ct-gemcity button.ct-face,.ct-gemcity button.ct-face:disabled{display:block;width:100%;padding:0;border:0;border-radius:0;background:#4e5558;color:#fff;opacity:1}
-.ct-gemcity button.ct-face{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.ct-gemcity .ct-face:focus-visible{outline:3px solid #fff2c1;outline-offset:-3px}
-.ct-gemcity .ct-art{position:relative;aspect-ratio:2/3;padding:0;min-width:0;background-color:#4b5860;isolation:isolate}
-.ct-gemcity .ct-art:after{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,#0007 0,transparent 27%,transparent 48%,#000a 100%)}
-.ct-gemcity .ct-card-head{inset:5px 5px auto;z-index:2;pointer-events:none}
-.ct-gemcity .ct-points{background:none;padding:0;border:0;border-radius:0;box-shadow:none;color:#fff8dd;font:bold clamp(20px,2.7vw,34px)/1 Georgia,serif;text-shadow:0 2px 2px #100b0a,1px 0 #100b0a,-1px 0 #100b0a}
-.ct-gemcity .ct-discount{margin-left:auto;background:none;padding:0;box-shadow:none;border:0}
-.ct-jewel{display:inline-block;width:28px;height:28px;flex:0 0 auto;background-color:transparent;background-repeat:no-repeat;vertical-align:middle;filter:drop-shadow(0 1px 1px #0009)}
-.ct-jewel-core{display:none}.ct-jewel.ct-art-missing .ct-jewel-core{display:block;width:76%;height:76%;margin:12%;background:#333;box-shadow:0 0 0 1px #fff}
-.ct-jewel-o .ct-jewel-core{background:#151515;border-radius:3px}.ct-jewel-d .ct-jewel-core{background:#f4fbff;clip-path:polygon(50% 0,100% 45%,50% 100%,0 45%)}
-.ct-jewel-r .ct-jewel-core{background:#c91832;clip-path:polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%)}
-.ct-jewel-e .ct-jewel-core{background:#0d9668;clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%)}
-.ct-jewel-s .ct-jewel-core{background:#225ac5;border-radius:50%}.ct-jewel-g .ct-jewel-core{background:#e8ba43;border-radius:50%}
-.ct-gemcity .ct-art>.ct-jewel{display:none}
-.ct-gemcity .ct-neutral>.ct-jewel,.ct-gemcity .ct-art-missing>.ct-jewel{display:block;position:absolute;width:65%;height:auto;aspect-ratio:1;left:18%;top:20%;opacity:.72;filter:drop-shadow(0 6px 9px #0008)}
-.ct-neutral-o{background:radial-gradient(ellipse at 30% 20%,#656565,#222)}.ct-neutral-d{background:radial-gradient(ellipse at 30% 20%,#a2bfce,#485b69)}
-.ct-neutral-r{background:radial-gradient(ellipse at 30% 20%,#a64a52,#3b2029)}.ct-neutral-e{background:radial-gradient(ellipse at 30% 20%,#5b8c76,#163a34)}
-.ct-neutral-s{background:radial-gradient(ellipse at 30% 20%,#5b7da7,#233448)}
-.ct-gemcity .ct-development .ct-card-name{position:absolute;inset:auto 3px 4px;z-index:2;color:#fff8e4;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font-size:clamp(10px,1.1vw,13px);line-height:1.2;text-align:center;padding:0;pointer-events:none}
-.ct-gemcity .ct-development .ct-jewel-cost{position:absolute;left:5px;bottom:24px;z-index:2;display:flex;flex-direction:column;gap:4px;pointer-events:none}
-.ct-gemcity .ct-development .ct-cost-many{display:grid;grid-template-columns:repeat(2,min-content);gap:4px}
-.ct-price-coin{position:relative;display:inline-grid;place-items:center;width:25px;height:25px;border-radius:50%;box-sizing:border-box;border:1px solid #fff8;
-  color:#fff;background:#222;box-shadow:0 1px 2px #0009;isolation:isolate;vertical-align:middle}
-.ct-price-coin b{position:relative;z-index:1;font:bold 16px/1 Georgia,serif;text-shadow:0 1px 1px #0006}
-.ct-coin-o{background:#202020}.ct-coin-d{background:#f2f6f4;border-color:#74838c;color:#17272d}
-.ct-coin-r{background:#ba273c}.ct-coin-e{background:#16724e}.ct-coin-s{background:#215b9f}
-.ct-coin-facet{position:absolute;width:67%;height:67%;top:13%;left:15%;background:#fff2;transform:rotate(45deg);border:1px solid #fff2;z-index:0}
-.ct-gemcity .ct-free{display:inline-grid;place-items:center;width:21px;height:21px;background:#fff2;border:1px solid #fff8;border-radius:50%;color:#fff;font-size:12px}
-.ct-card-empty{aspect-ratio:2/3;border:1px dashed #c1a77b66;border-radius:7px;display:grid;place-items:center;color:#cfbfa3;font-size:11px}
-.ct-gem-aside{min-width:0;display:flex;flex-direction:column;gap:12px}
-.ct-gemcity .ct-section-title{color:#eed5a4;font-size:12px;margin:0 0 6px;letter-spacing:1px}
-.ct-bank-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.ct-gemcity .ct-bank-chip,.ct-gemcity button.ct-bank-chip{min-width:0;min-height:58px;border:1px solid #d4b37766;border-radius:50% 50% 10px 10px;background:#201a2288;color:#f9e9c7;
-  display:grid;grid-template-columns:1fr auto;align-items:center;justify-items:center;gap:2px;padding:5px 7px;font:inherit;box-sizing:border-box;position:relative}
-.ct-gemcity button.ct-bank-chip:disabled{color:#d0bfaa;opacity:.6;cursor:default}.ct-gemcity button.ct-bank-chip:enabled{cursor:pointer;touch-action:manipulation}
-.ct-gemcity button.ct-bank-chip{-webkit-tap-highlight-color:transparent}
-.ct-bank-chip .ct-jewel{width:32px;height:32px}.ct-bank-count{font:bold 18px/1 Georgia,serif;color:#f9e9c7}.ct-bank-name{grid-column:1/-1;font-size:10px;white-space:nowrap}
-.ct-gemcity .ct-bank-chip.ct-coin-selected,.ct-gemcity button.ct-bank-chip.ct-coin-selected{background:#897145;border:2px solid #ffe296;box-shadow:0 0 8px #edc86e88}
-.ct-gemcity .ct-patrons{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.ct-gemcity .ct-patron{position:relative;border:1px solid #ba975b;background:#271f27;border-radius:6px;box-shadow:0 2px 4px #0006}
-.ct-gemcity .ct-patron .ct-art{aspect-ratio:1.05}.ct-gemcity .ct-patron .ct-card-name{position:absolute;inset:auto 2px 2px;color:#fff1cf;text-shadow:0 1px #000;padding:0;font-size:9px;z-index:1;text-align:center}
-.ct-patron-points{position:absolute;left:3px;top:2px;z-index:1;color:#fff4ce;font:bold 22px/1 Georgia,serif;text-shadow:0 1px #000}
-.ct-gemcity .ct-patron>.ct-jewel-cost{display:flex;flex-direction:row;justify-content:center;gap:3px;padding:4px 2px;min-height:20px}
-.ct-gemcity .ct-patron .ct-price-coin{width:18px;height:18px}.ct-gemcity .ct-patron .ct-price-coin b{font-size:12px}
-.ct-patron-ready{outline:2px solid #ffe296;outline-offset:1px}
-.ct-gemcity .ct-gem-tools{position:sticky;top:auto;bottom:0;z-index:4;min-height:38px;margin-top:10px;padding:7px 9px;border:1px solid #a48a5e;border-radius:8px;
-  color:#fff2d2;background:#2e2731f5;box-shadow:0 -3px 10px #15101966}
-.ct-gem-notice{font-size:12px;line-height:1.6}.ct-gem-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
-.ct-gemcity .ct-gem-actions button{min-height:40px;padding:6px 12px;font-size:12px;border:1px solid #ad9364;background:#f0e2c0;color:#382d32;border-radius:6px}
-.ct-gemcity .ct-gem-actions button.go{background:#b69a55;color:#171b20;border-color:#f8dc98;font-weight:700}
-.ct-gemcity .ct-gem-actions button:disabled{opacity:.5;cursor:default}.ct-gem-actions button[hidden]{display:none}
-.ct-gem-players{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
-.ct-player{flex:1 1 205px;min-width:0;position:relative;background:#1a20267a;border:1px solid #b9a17d66;border-radius:7px;padding:7px}
-.ct-player-me{border-color:#e7c57c;background:#2b333b99}.ct-player-name{font-size:12px;color:#f6e6c6}.ct-player-score{float:right;font-size:11px;color:#ffe2a2}
-.ct-gemcity .ct-wallet{display:flex;gap:5px;align-items:center;margin-top:4px;line-height:1.25;font-size:11px}
-.ct-wallet>small{font-size:10px;color:#bfae97}.ct-wallet-item{display:inline-flex;align-items:center;gap:1px}.ct-wallet-item .ct-jewel{width:17px;height:17px}.ct-wallet-item b{font-size:11px;font-weight:500}
-.ct-gemcity .ct-personal{margin:10px 0 0}.ct-gemcity .ct-album{padding:8px;background:#251f28;border-color:#ac9367;color:#f3e3c2}
-.ct-gemcity .ct-album summary{font-size:12px;line-height:1.6}.ct-gemcity .ct-album-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;max-height:450px}
-.ct-gemcity .ct-album-grid .ct-view-label{display:none}.ct-gemcity .ct-album-view{max-width:260px}
-.ct-gemcity .ct-reserved-grid{grid-template-columns:repeat(3,minmax(0,150px));gap:10px;margin-top:7px}
-.ct-gemcity .ct-personal>.ct-section-title{margin-top:10px}.ct-gemcity .ct-view-note,.ct-gemcity .ct-empty{color:#dfd0b9}
-.ct-card-inspector{position:fixed;inset:0;background:#140f19cf;z-index:101;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
-.ct-card-inspector[hidden]{display:none}.ct-inspect-body{display:flex;flex-direction:column;gap:10px;max-width:290px;width:70vw;max-height:90vh;overflow:auto}
-.ct-inspect-close{align-self:center}.ct-inspect-card .ct-development .ct-card-name{font-size:16px}.ct-inspect-card .ct-development .ct-jewel-cost{bottom:32px;gap:7px}
-.ct-inspect-card .ct-price-coin{width:34px;height:34px}.ct-inspect-card .ct-price-coin b{font-size:21px}.ct-inspect-card .ct-discount .ct-jewel{width:48px;height:48px}
-.ct-inspect-card .ct-points{font-size:44px}
-@media(min-width:761px) and (max-height:850px){
-  .ct-gemcity .ct-gem-tools{position:static}
-  .ct-bank-row,.ct-gemcity .ct-patrons{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-  .ct-gemcity .ct-bank-chip,.ct-gemcity button.ct-bank-chip{min-height:46px;padding:3px;gap:1px;border-radius:10px}
-  .ct-bank-chip .ct-jewel{width:25px;height:25px}.ct-bank-count{font-size:15px}.ct-bank-name{font-size:8px}
-  .ct-gemcity .ct-patron .ct-card-name{display:none}.ct-gemcity .ct-patron>.ct-jewel-cost{gap:1px;padding:3px 1px}
-  .ct-gemcity .ct-patron .ct-price-coin{width:15px;height:15px}.ct-gemcity .ct-patron .ct-price-coin b{font-size:11px}
+/* Gem City shares controls across both editions. Each surface has its own materials and card treatment. */
+#gpanel.fish-deck-room .card:has(.ct-gemcity){
+  width:min(950px,calc(100vw - 12px));box-sizing:border-box;padding:9px;
+  max-height:96dvh;background:#f7f7ee;border-color:#a2ac9a;
 }
+#gpanel.fish-deck-room .card:has(.ct-gem-anime){background:#fff2da;border-color:#735a74}
+#gpanel.fish-deck-room .card.full:has(.ct-gemcity){width:98vw}
+.ct-gemcity{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,33%);align-items:start;
+  grid-template-areas:"top top" "market bank" "market reserve" "market patrons" "actions actions" "players players";
+  grid-template-rows:auto auto auto 1fr auto auto;
+  gap:10px;padding:11px;color:var(--ct-ink);border-radius:10px;isolation:isolate;
+}
+.ct-table-top{grid-area:top;min-width:0}
+.ct-gem-brand{display:flex;align-items:center;min-width:0}
+.ct-gem-brandcopy h2{margin:0;line-height:1.1}
+.ct-gem-brandcopy small{display:block;margin-top:5px}
+.ct-gem-turn{min-width:0}
+.ct-gem-turn .ct-turn{display:block;overflow-wrap:anywhere}
+.ct-table-goal{color:var(--ct-muted);font-size:11px;white-space:nowrap}
+.ct-gemcity .ct-section-title{margin:0;color:inherit;font-size:13px;line-height:1.4}
+.ct-market{grid-area:market;display:grid;gap:8px;min-width:0}
+.ct-tier{display:grid;grid-template-columns:46px minmax(0,1fr);align-items:stretch;gap:8px;min-width:0}
+.ct-tier-deck{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  gap:4px;min-width:0;box-sizing:border-box;
+}
+.ct-tier-deck b{font:700 26px/1 Georgia,serif}
+.ct-tier-level{font-size:10px;font-weight:700}
+.ct-deck-count{font-size:11px;font-variant-numeric:tabular-nums}
+.ct-gemcity .ct-market-row{gap:8px;margin:0;min-width:0}
+.ct-gemcity .ct-development{position:relative;box-sizing:border-box;border:1px solid var(--ct-card-edge);border-radius:var(--ct-card-radius);background:var(--ct-card)}
+.ct-gemcity .ct-face,.ct-gemcity button.ct-face,.ct-gemcity button.ct-face:disabled{
+  background:var(--ct-card);color:var(--ct-ink);opacity:1;position:relative;touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+.ct-gemcity .ct-face:focus-visible{outline:2px solid var(--ct-accent);outline-offset:-2px;z-index:2}
+.ct-gemcity .ct-development.ct-selected{outline:3px solid var(--ct-accent);outline-offset:1px;z-index:1}
+.ct-card-mark{display:none;position:absolute;right:2px;top:46%;min-width:19px;min-height:19px;place-items:center;
+  background:var(--ct-card);color:var(--ct-accent);border:1px solid currentColor;border-radius:5px;
+  font:800 11px/1 system-ui,sans-serif;pointer-events:none;z-index:1}
+.ct-affordable .ct-card-mark,.ct-selected .ct-card-mark{display:grid}
+.ct-affordable .ct-card-mark:before{content:'◇'}
+.ct-selected .ct-card-mark{color:#fff;background:var(--ct-accent)}
+.ct-selected .ct-card-mark:before{content:'✓'}
+.ct-gemcity .ct-development .ct-art{aspect-ratio:3/4;background-color:var(--ct-card);isolation:isolate}
+.ct-gemcity .ct-card-head{inset:4px 4px auto;z-index:1;pointer-events:none}
+.ct-gemcity .ct-development .ct-points{
+  font:700 clamp(18px,2.3vw,31px)/1 Georgia,serif;border:0;background:var(--ct-card);color:var(--ct-ink);
+  border-radius:3px;padding:0 3px 2px;box-shadow:none;
+}
+.ct-gemcity .ct-discount{margin-left:auto;background:var(--ct-card);padding:2px;box-shadow:none;border-radius:4px}
+.ct-gemcity .ct-discount .ct-cut{width:21px;height:21px}
+.ct-card-emblem{display:none!important}
+.ct-gemcity .ct-neutral>.ct-card-emblem,.ct-gemcity .ct-art-missing>.ct-card-emblem{
+  display:block!important;position:absolute;width:55%;height:auto;aspect-ratio:1;left:22.5%;top:23%;
+}
+.ct-card-caption{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 1px 5px}
+.ct-gemcity .ct-development .ct-card-name{
+  align-self:stretch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
+  font-size:11px;line-height:1.3;padding:0 2px;
+}
+.ct-gemcity .ct-development .ct-jewel-cost{align-self:flex-start;justify-content:flex-start;gap:2px;padding:0 3px;min-height:18px;pointer-events:none}
+.ct-price-coin,.ct-gemcity .ct-free{
+  display:inline-grid;place-items:center;position:relative;width:18px;height:18px;box-sizing:border-box;flex:0 0 auto;
+  border:1px solid #160f1666;border-radius:50%;color:#fff;background:#323437;
+}
+.ct-price-coin b{z-index:1;font:800 12px/1 system-ui,sans-serif}
+.ct-coin-o{background:#28292d}.ct-coin-d{background:#f1f6f4;border-color:#78878a;color:#1d282e}
+.ct-coin-r{background:#ae2b3e}.ct-coin-e{background:#176745}.ct-coin-s{background:#245c9e}
+.ct-coin-facet{position:absolute;inset:1px;clip-path:var(--cut-shape);background:#fff2}
+.ct-coin-d .ct-coin-facet{background:#566d711e}
+.ct-gemcity .ct-free{font-size:10px;background:transparent;color:var(--ct-muted)}
+.ct-card-empty{
+  min-height:88px;display:grid;place-items:center;box-sizing:border-box;border:1px dashed currentColor;
+  border-radius:5px;color:var(--ct-empty-ink);opacity:.7;font-size:11px;
+}
+.ct-bank{grid-area:bank;min-width:0}
+.ct-bank-head,.ct-reserve-head{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:4px;margin-bottom:6px}
+.ct-bank-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.ct-gemcity .ct-bank-chip,.ct-gemcity button.ct-bank-chip{
+  display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:3px;
+  position:relative;min-width:0;min-height:59px;padding:3px 1px;box-sizing:border-box;
+  font:inherit;color:var(--ct-ink);background:var(--ct-well);border:1px solid var(--ct-line);border-radius:var(--ct-well-radius);
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+.ct-gemcity button.ct-bank-chip:enabled{cursor:pointer}
+.ct-gemcity button.ct-bank-chip:disabled{color:var(--ct-ink);opacity:1;cursor:default}
+.ct-gemcity .ct-bank-chip .ct-cut{
+  width:27px;height:27px;border:1px solid var(--ct-line);border-radius:50%;padding:3px;
+  background:var(--ct-coin-paper);box-shadow:0 2px 0 var(--ct-line),0 3px 2px #160f162c;box-sizing:border-box;
+}
+.ct-bank-count{
+  position:absolute;top:6px;left:calc(50% + 7px);min-width:15px;padding:0 2px;box-sizing:border-box;
+  color:var(--ct-ink);background:var(--ct-card);border:1px solid var(--ct-line);border-radius:10px;
+  text-align:center;font:800 11px/14px system-ui,sans-serif;
+}
+.ct-bank-name{font-size:10px;line-height:1.2;white-space:nowrap}
+.ct-gemcity button.ct-bank-chip.ct-coin-selected{outline:2px solid var(--ct-accent);outline-offset:-2px;background:var(--ct-chosen)}
+.ct-coin-selected:after{
+  content:'✓';position:absolute;top:3px;left:3px;width:14px;height:14px;text-align:center;
+  background:var(--ct-accent);color:#fff;border-radius:50%;font:800 10px/14px system-ui,sans-serif;
+}
+.ct-gemcity button.ct-bank-chip:focus-visible,.ct-gemcity .ct-gem-actions button:focus-visible,.ct-album summary:focus-visible{
+  outline:2px solid var(--ct-accent);outline-offset:2px;
+}
+.ct-patrons-section{grid-area:patrons;min-width:0}
+.ct-gemcity .ct-patrons{gap:4px;margin-top:6px}
+.ct-gemcity .ct-patron{
+  position:relative;background:var(--ct-card);color:var(--ct-ink);border:1px solid var(--ct-card-edge);border-radius:4px;
+}
+.ct-gemcity .ct-patron-ready{outline:2px solid var(--ct-accent)}
+.ct-gemcity .ct-patron-seal{
+  display:grid;place-items:center;aspect-ratio:1.52;min-height:24px;background:var(--ct-seal);color:var(--ct-ink);
+}
+.ct-patron-seal .ct-cut{width:20px;height:20px}
+.ct-gemcity .ct-patron .ct-card-name{display:none}
+.ct-patron-points{position:absolute;left:3px;top:2px;font:700 15px/1 Georgia,serif}
+.ct-gemcity .ct-patron>.ct-jewel-cost{display:flex;justify-content:center;gap:1px;min-height:16px;padding:3px 1px}
+.ct-gemcity .ct-patron .ct-price-coin{width:13px;height:13px}
+.ct-gemcity .ct-patron .ct-price-coin b{font-size:9px}
+
+.ct-gemcity .ct-gem-tools{
+  grid-area:actions;position:relative;inset:auto;z-index:4;align-self:start;padding:8px 10px;
+  color:var(--ct-ink);background:var(--ct-receipt);border:1px solid var(--ct-line);border-radius:6px;
+}
+.ct-gemcity .ct-tools-active{position:sticky;bottom:2px;border-color:var(--ct-accent);box-shadow:0 4px 11px #241e2a37}
+.ct-receipt{display:flex;align-items:center;gap:7px;min-height:20px}
+.ct-gem-notice{font-weight:650;line-height:1.5}
+.ct-gem-actions{display:flex;flex-wrap:wrap;gap:5px}
+.ct-tools-active .ct-gem-actions{margin-top:5px}
+.ct-gemcity .ct-gem-actions .gbtn{
+  min-height:36px;padding:4px 9px;border:1px solid var(--ct-line);border-radius:5px;
+  background:var(--ct-card);color:var(--ct-ink);font-size:12px;font-weight:700;
+}
+.ct-gemcity .ct-gem-actions .go:enabled{background:var(--ct-accent);border-color:var(--ct-accent);color:#fff}
+.ct-gemcity .ct-gem-actions .gbtn:disabled{opacity:.55;cursor:default}
+.ct-gem-actions [hidden]{display:none}
+.ct-gemcity .ct-personal{grid-area:reserve;margin:0;min-width:0}
+.ct-gemcity .ct-reserved-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.ct-reserved-slot{
+  aspect-ratio:3/4;display:grid;place-items:center;box-sizing:border-box;
+  background:var(--ct-well);border:1px dashed var(--ct-line);border-radius:4px;color:var(--ct-muted);
+}
+.ct-slot-icon{font:600 18px/1 Georgia,serif}
+.ct-gemcity .ct-album{margin-top:6px;padding:6px;color:var(--ct-ink);border-color:var(--ct-line);background:var(--ct-card);border-radius:5px}
+.ct-gemcity .ct-album-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ct-gemcity .ct-album-grid .ct-view-label{display:none}
+.ct-gemcity .ct-view-note,.ct-gemcity .ct-empty{color:var(--ct-muted)}
+.ct-gem-players{grid-area:players;display:flex;flex-wrap:wrap;gap:6px}
+.ct-player{
+  flex:1 1 174px;min-width:0;padding:6px 7px;border:1px solid var(--ct-line);
+  border-radius:5px;background:var(--ct-well);box-sizing:border-box;
+}
+.ct-player-me{background:var(--ct-card)}
+.ct-player-name,.ct-player-score{font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+.ct-player-score{float:right;color:var(--ct-muted);margin-left:4px}
+.ct-gemcity .ct-wallet{display:flex;align-items:center;gap:3px;margin-top:4px;line-height:1.25}
+.ct-wallet>small{color:var(--ct-muted);font-size:10px;flex:0 0 auto}
+.ct-wallet-item{display:inline-flex;align-items:center;gap:1px}
+.ct-wallet-item .ct-cut{width:15px;height:15px}.ct-wallet-item b{font-size:10px;font-weight:650}
+.ct-card-inspector{
+  position:fixed;inset:0;z-index:101;display:grid;place-items:center;padding:16px;background:#201828dc;box-sizing:border-box;
+}
+.ct-card-inspector[hidden]{display:none}
+.ct-inspect-body{display:grid;gap:8px;width:min(76vw,295px,52dvh);max-height:88dvh;overflow:auto}
+.ct-inspect-close{justify-self:center}
+.ct-gemcity .ct-inspect-card .ct-card-name{font-size:16px}
+.ct-gemcity .ct-inspect-card .ct-price-coin{width:27px;height:27px}
+.ct-gemcity .ct-inspect-card .ct-price-coin b{font-size:16px}
+.ct-gemcity .ct-inspect-card .ct-discount .ct-cut{width:36px;height:36px}
+
+/* Printed edition: linen field, cut-paper cards, quiet typography. */
+.ct-gem-plain{
+  --ct-ink:#222f2b;--ct-muted:#54635c;--ct-accent:#266253;--ct-line:#b6bbaa;--ct-card-edge:#c8c4af;
+  --ct-card:#faf6e9;--ct-well:#efeee4;--ct-coin-paper:#e3e4d5;--ct-chosen:#d2e4d7;
+  --ct-seal:#eeecdf;--ct-receipt:#f9f6ed;--ct-card-radius:4px;--ct-well-radius:5px;--ct-empty-ink:#e2e4d2;
+  background:#e3e5d8;border:1px solid #bfc4b2;
+}
+.ct-gem-plain .ct-table-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 4px 12px;border-bottom:1px solid var(--ct-line)}
+.ct-gem-plain .ct-gem-brand{gap:8px}
+.ct-gem-plain .ct-gem-brand>.ct-cut{width:33px;height:33px}
+.ct-gem-plain .ct-gem-brand h2{font:700 25px/1.15 'Songti SC','Noto Serif CJK SC',SimSun,Georgia,serif;letter-spacing:.11em}
+.ct-gem-plain .ct-gem-brand small{color:var(--ct-muted);letter-spacing:.12em}
+.ct-gem-plain .ct-gem-turn{text-align:right}
+.ct-gem-plain .ct-market{
+  padding:8px;border-radius:6px;border:1px solid #335247;background:
+  repeating-linear-gradient(135deg,#e0dfc00a 0 1px,transparent 1px 4px),#426056;
+}
+.ct-gem-plain .ct-tier+.ct-tier{border-top:1px solid #ebead12e;padding-top:7px}
+.ct-gem-plain .ct-tier-deck{color:#f2efe0;background:#304d43;border:1px solid #aebba28e;border-radius:4px;box-shadow:2px 2px 0 #233f35}
+.ct-gem-plain .ct-tier-level,.ct-gem-plain .ct-deck-count{color:#ede9d6}
+.ct-gem-plain .ct-development{box-shadow:0 2px 4px #20342b4a}
+.ct-gem-plain .ct-face{padding:3px;box-sizing:border-box}
+.ct-gem-plain .ct-development .ct-art{border-radius:2px}
+.ct-gem-plain .ct-neutral{background:radial-gradient(ellipse at center,#fff9e8,#e5dfce)}
+.ct-gem-plain .ct-card-caption{padding-bottom:1px}
+.ct-gem-plain .ct-card-name{font-family:'Songti SC','Noto Serif CJK SC',SimSun,serif}
+.ct-gem-plain .ct-market .ct-development.ct-selected{outline-color:#e6c76a}
+.ct-gem-plain .ct-bank,.ct-gem-plain .ct-personal,.ct-gem-plain .ct-patrons-section{
+  background:#f4f2e8;border:1px solid var(--ct-line);border-radius:5px;padding:8px;
+}
+.ct-gem-plain .ct-reserved-slot{background:repeating-linear-gradient(45deg,#707e6510 0 1px,transparent 1px 5px),#ebeadf}
+
+/* Night market: manga ink, striped awning, stock shelves and ticket paper. */
+.ct-gem-anime{
+  --ct-ink:#39273f;--ct-muted:#654e64;--ct-accent:#a2333b;--ct-line:#735a74;--ct-card-edge:#60455e;
+  --ct-card:#fff2dc;--ct-well:#d9e8ce;--ct-coin-paper:#fcf0d2;--ct-chosen:#f8d9b2;
+  --ct-seal:#e9dcb9;--ct-receipt:#fff0cf;--ct-card-radius:5px;--ct-well-radius:7px;--ct-empty-ink:#55435a;
+  background:#f9ead1;border:2px solid var(--ct-ink);border-radius:11px;row-gap:9px;
+}
+.ct-gem-anime .ct-table-top{overflow:hidden;border:2px solid var(--ct-ink);border-radius:9px 9px 5px 5px}
+.ct-gem-anime .ct-gem-brand{
+  min-height:clamp(106px,19vw,133px);padding-left:clamp(12px,4vw,43px);
+  background:#f6e2b5 url('/game-art/gemcity-night-market-cover.webp') center 48%/cover no-repeat;
+}
+.ct-gem-anime .ct-gem-brand h2{font-size:clamp(22px,4.2vw,39px);font-weight:950;letter-spacing:.04em}
+.ct-gem-anime .ct-gem-brand small{color:#812e3b;font-size:clamp(9px,1.5vw,13px);font-weight:800;letter-spacing:.05em}
+.ct-gem-anime .ct-gem-turn{
+  display:flex;align-items:center;justify-content:space-between;gap:5px;padding:4px 9px;
+  border-top:2px solid var(--ct-ink);background:#ead7eb;
+}
+.ct-gem-anime .ct-turn{font-weight:850}
+.ct-gem-anime .ct-market{
+  gap:0;border:2px solid var(--ct-ink);border-radius:7px;overflow:hidden;background:#a9d1b3;
+  box-shadow:0 3px 0 #654e64;
+}
+.ct-gem-anime .ct-tier{
+  padding:8px 7px 13px;border-bottom:2px solid var(--ct-ink);
+  background:linear-gradient(0deg,#6c9f8a 0 6px,#39273f 6px 7px,#c1dec1 7px 9px,transparent 9px),
+    repeating-linear-gradient(98deg,#648d7822 0 1px,transparent 1px 42px),#a9d1b3;
+}
+.ct-gem-anime .ct-tier:last-child{border-bottom:0}
+.ct-gem-anime .ct-tier-deck{
+  align-self:center;min-height:60px;padding:5px 0;background:#efdeb1;border:1px solid var(--ct-ink);border-radius:3px;
+  box-shadow:2px 2px 0 #39273f99;transform:rotate(-2deg);
+}
+.ct-gem-anime .ct-tier-level{color:#82363d}
+.ct-gem-anime .ct-tier-deck b{font-family:system-ui,sans-serif;font-weight:900}
+.ct-gem-anime .ct-deck-count{border-top:1px dotted var(--ct-line);min-width:70%;padding-top:2px}
+.ct-gem-anime .ct-development{box-shadow:1px 2px 0 #39273f85}
+.ct-gem-anime .ct-development .ct-art{background-color:#fff0d6}
+.ct-gem-anime .ct-development .ct-art-missing,.ct-gem-anime .ct-neutral{background-color:#f6e6c0}
+.ct-gem-anime .ct-development .ct-points{
+  background:#fff2d9;border:1px solid var(--ct-ink);font:900 clamp(15px,2vw,24px)/1 system-ui,sans-serif;
+}
+.ct-gem-anime .ct-discount{background:#fff5dc;border:1px solid #4e315c9c}
+.ct-gem-anime .ct-card-caption{background:var(--ct-ticket,#fff4dd);border-top:1px solid #ac8b72;border-radius:0 0 4px 4px}
+.ct-gem-anime [data-discount="o"]{--ct-ticket:#efe3dc}
+.ct-gem-anime [data-discount="d"]{--ct-ticket:#fff9eb}
+.ct-gem-anime [data-discount="r"]{--ct-ticket:#fae0d7}
+.ct-gem-anime [data-discount="e"]{--ct-ticket:#e8ebd5}
+.ct-gem-anime [data-discount="s"]{--ct-ticket:#e7e9ed}
+.ct-gem-anime .ct-card-name{font-weight:800}
+.ct-gem-anime .ct-bank,.ct-gem-anime .ct-personal,.ct-gem-anime .ct-patrons-section{
+  color:var(--ct-ink);padding:7px;border:2px solid var(--ct-ink);border-radius:7px;
+}
+.ct-gem-anime .ct-bank{background:#add2b5;box-shadow:0 3px 0 #587e6e}
+.ct-gem-anime .ct-bank-chip{box-shadow:inset 0 1px 2px #446a5638,0 1px 0 #fff5}
+.ct-gem-anime .ct-personal{background:#f0d9b3}
+.ct-gem-anime .ct-patrons-section{background:#e9d9e7}
+.ct-gem-anime .ct-section-title{letter-spacing:.04em;font-weight:900}
+.ct-gem-anime .ct-reserved-slot{
+  aspect-ratio:.91;position:relative;background:#f9e9c8;
+  background-image:linear-gradient(25deg,transparent 49%,#a8786966 50%,transparent 51%),
+    linear-gradient(-25deg,transparent 49%,#a8786966 50%,transparent 51%);
+  border:1px solid #a88176;border-radius:3px;
+}
+.ct-gem-anime .ct-slot-icon{z-index:1;background:#c96262;color:#fff3d5;border-radius:50%;width:17px;height:17px;text-align:center;font:700 14px/17px Georgia,serif}
+.ct-gem-anime .ct-album{border-style:dashed}
+.ct-gem-anime .ct-sticker-cut{filter:drop-shadow(0 1px 0 #39273f9e)}
+.ct-gem-anime .ct-player{background:#e9d9e7}
+.ct-gem-anime .ct-player-me{background:#fdf0d5}
+.ct-gem-anime .ct-gem-tools{border:2px solid var(--ct-ink);border-radius:5px;box-shadow:0 2px 0 #6e4f55}
+.ct-gem-anime .ct-tools-active{border-color:var(--ct-accent);box-shadow:0 4px 0 #6e4f55,0 5px 14px #39273f35}
+.ct-gem-anime .ct-tools-active .ct-receipt{border-bottom:1px dashed var(--ct-line);padding-bottom:3px}
+.ct-gem-anime .ct-gem-actions .gbtn{box-shadow:0 1px 0 #6e4f55}
+.ct-slime{width:28px;height:25px;flex:0 0 auto;position:relative;display:inline-block}
+.ct-slime-face{
+  position:absolute;bottom:2px;left:0;width:19px;height:13px;box-sizing:border-box;
+  border:1.5px solid #39273f;border-radius:58% 48% 42% 38%;background:#a8d6a7;transform:rotate(-8deg);
+}
+.ct-slime-face:after{
+  content:'';width:2px;height:3px;left:5px;top:4px;position:absolute;border-radius:50%;background:#39273f;
+  box-shadow:6px -1px #39273f,3px 3px #b54e61;
+}
+.ct-slime .ct-cut{position:absolute;width:12px;height:12px;top:2px;right:0;transform:rotate(17deg)}
+.ct-slime-parcel:after{
+  content:'';position:absolute;right:1px;bottom:0;width:11px;height:8px;
+  border:1px solid #39273f;border-radius:2px;background:linear-gradient(90deg,#f1d097 35%,#b65455 35% 52%,#f1d097 52%);
+}
+.ct-tools-active .ct-slime-receipt .ct-cut{top:8px;right:5px;transform:rotate(34deg)}
+
+/* A high-contrast gem family shared across ordinary card art, bonus, bank, and wallet. */
+.ct-cut,.ct-price-coin{--cut:#d3c7aa;--cut-hi:#fff9d4;--cut-mid:#ac9760;--cut-shadow:#796941;
+  --cut-shape:polygon(50% 2%,97% 49%,50% 98%,3% 49%)}
+.ct-cut-o,.ct-coin-o{--cut:#3d4141;--cut-hi:#9eaba5;--cut-mid:#252b2f;--cut-shadow:#161c20;
+  --cut-shape:polygon(25% 6%,79% 6%,96% 24%,96% 76%,78% 94%,25% 94%,6% 75%,6% 25%)}
+.ct-cut-d,.ct-coin-d{--cut:#ebf3ee;--cut-hi:#fff;--cut-mid:#c1d0cc;--cut-shadow:#6b8886;
+  --cut-shape:polygon(50% 1%,98% 41%,50% 99%,2% 41%)}
+.ct-cut-r,.ct-coin-r{--cut:#e96364;--cut-hi:#ffd3af;--cut-mid:#b72e42;--cut-shadow:#6d1634;
+  --cut-shape:polygon(27% 5%,74% 5%,96% 29%,96% 71%,75% 95%,26% 95%,4% 70%,4% 29%)}
+.ct-cut-e,.ct-coin-e{--cut:#46ac74;--cut-hi:#d8f2ab;--cut-mid:#217551;--cut-shadow:#11412f;
+  --cut-shape:polygon(19% 3%,81% 3%,96% 19%,96% 81%,81% 97%,19% 97%,4% 81%,4% 19%)}
+.ct-cut-s,.ct-coin-s{--cut:#548ce3;--cut-hi:#b9eaff;--cut-mid:#2d61b3;--cut-shadow:#263572;
+  --cut-shape:polygon(50% 3%,81% 13%,97% 39%,92% 70%,69% 92%,34% 93%,9% 72%,3% 41%,20% 13%)}
+.ct-cut-g{--cut:#e9b849;--cut-hi:#fff1b2;--cut-mid:#c2862e;--cut-shadow:#674416;
+  --cut-shape:polygon(50% 1%,63% 34%,98% 37%,71% 61%,80% 97%,50% 76%,20% 97%,29% 61%,2% 37%,37% 34%)}
+.ct-cut{display:inline-block;width:28px;height:28px;flex:0 0 auto;vertical-align:middle;
+  filter:drop-shadow(0 1px 1px #1727249f)}
+.ct-cut-stone{display:block;width:100%;height:100%;position:relative;clip-path:var(--cut-shape);background:
+  conic-gradient(from 30deg at 48% 41%,var(--cut-hi) 0 25deg,var(--cut) 25deg 76deg,var(--cut-mid) 76deg 119deg,
+    var(--cut-shadow) 119deg 156deg,var(--cut-mid) 156deg 213deg,var(--cut) 213deg 251deg,var(--cut-hi) 251deg 298deg,var(--cut) 298deg)}
+.ct-cut-stone:after{content:'';position:absolute;inset:22% 22% 27%;clip-path:var(--cut-shape);background:linear-gradient(125deg,var(--cut-hi),var(--cut) 55%,var(--cut-mid));opacity:.94}
+
+
+#gpanel.fish-deck-room .card:has(.ct-gem-plain){width:min(840px,calc(100vw - 12px))}
 @media(max-width:760px){
-  #gpanel .card:has(.ct-gemcity){padding:8px}#gmain:has(.ct-gemcity){max-height:calc(94vh - 110px)}
-  .ct-gemcity{padding:7px;border-radius:9px}.ct-table-top{margin-bottom:7px}.ct-table-goal{font-size:9px}.ct-gemcity .ct-turn{font-size:12px}
-  .ct-gem-scene{display:block}.ct-market{gap:8px}.ct-tier{gap:6px}.ct-tier-deck{flex-basis:24px;width:24px;gap:6px;border-radius:4px;box-shadow:2px 2px 0 #b7a078}
-  .ct-tier-deck>b{font-size:18px}.ct-tier-level{letter-spacing:0;font-size:5px}.ct-deck-count{font-size:10px}
-  .ct-gemcity .ct-market-row{gap:5px}.ct-gemcity .ct-development{border-radius:5px}
-  .ct-gemcity .ct-card-head{inset:3px 3px auto}.ct-discount .ct-jewel{width:23px;height:23px}
-  .ct-gemcity .ct-development .ct-jewel-cost{left:3px;bottom:18px;gap:3px}.ct-gemcity .ct-development .ct-cost-many{gap:3px}
-  .ct-price-coin{width:20px;height:20px}.ct-price-coin b{font-size:14px}.ct-gemcity .ct-development .ct-card-name{font-size:9px;bottom:3px}
-  .ct-gem-aside{margin-top:12px;gap:10px}.ct-bank-row{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
-  .ct-gemcity .ct-bank-chip,.ct-gemcity button.ct-bank-chip{min-height:61px;padding:4px 2px;grid-template-columns:1fr;border-radius:10px;gap:1px}
-  .ct-bank-chip .ct-jewel{width:31px;height:31px}.ct-bank-count{position:absolute;right:1px;top:22px;background:#27212e;border-radius:8px;min-width:17px;font-size:14px;line-height:17px}
-  .ct-bank-name{font-size:9px}.ct-gemcity .ct-patrons{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-  .ct-gemcity .ct-patron .ct-art{aspect-ratio:1.03}.ct-gemcity .ct-patron .ct-card-name{display:none}
-  .ct-gemcity .ct-patron>.ct-jewel-cost{gap:2px;padding:4px 1px}.ct-gemcity .ct-patron .ct-price-coin{width:17px;height:17px}
-  .ct-gemcity .ct-gem-tools{padding:6px;margin-top:8px}.ct-gem-notice{font-size:11px}.ct-gemcity .ct-gem-actions button{min-height:44px;padding:5px 10px;font-size:12px}
-  .ct-player{flex-basis:145px;padding:5px}.ct-gemcity .ct-wallet{gap:3px}.ct-wallet-item .ct-jewel{width:14px;height:14px}
-  .ct-wallet-item b{font-size:10px}.ct-wallet>small{font-size:9px}.ct-gemcity .ct-album-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-  .ct-gemcity .ct-reserved-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  #gpanel.fish-deck-room .card:has(.ct-gemcity){padding:7px}
+  .ct-gemcity{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"top" "bank" "market" "actions" "reserve" "patrons" "players";
+    grid-template-rows:auto;
+    padding:6px;gap:8px;border-radius:7px;
+  }
+  .ct-gem-plain .ct-table-top{padding:4px 2px 7px}
+  .ct-gem-plain .ct-gem-brand h2{font-size:20px}
+  .ct-gem-plain .ct-gem-brand small{font-size:10px}
+  .ct-gem-plain .ct-gem-brand>.ct-cut{width:26px;height:26px}
+  .ct-gem-anime .ct-gem-brand{padding-left:10px}
+  .ct-gem-anime .ct-gem-brand h2{font-size:clamp(17px,5.2vw,28px)}
+  .ct-bank-head,.ct-reserve-head{margin-bottom:4px}
+  .ct-bank-row{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+  .ct-gemcity .ct-bank-chip,.ct-gemcity button.ct-bank-chip{min-height:47px;gap:3px}
+  .ct-gemcity .ct-bank-chip .ct-cut{width:23px;height:23px;padding:2px}
+  .ct-bank-count{top:4px;left:calc(50% + 3px);min-width:13px;font-size:10px;line-height:12px}
+  .ct-bank-name{font-size:9px}
+  .ct-gem-plain .ct-bank,.ct-gem-plain .ct-personal,.ct-gem-plain .ct-patrons-section,
+  .ct-gem-anime .ct-bank,.ct-gem-anime .ct-personal,.ct-gem-anime .ct-patrons-section{padding:5px}
+  .ct-gem-plain .ct-market{padding:4px}
+  .ct-gemcity .ct-tier{grid-template-columns:28px minmax(0,1fr);gap:4px}
+  .ct-gem-anime .ct-tier{padding:5px 4px 12px}
+  .ct-gemcity .ct-market-row{gap:4px}
+  .ct-tier-deck b{font-size:18px}.ct-tier-level{font-size:9px}.ct-deck-count{font-size:10px}
+  .ct-gemcity .ct-development .ct-points{font-size:16px;padding:0 2px 1px}
+  .ct-gemcity .ct-card-head{inset:2px 2px auto}
+  .ct-gemcity .ct-discount{padding:1px}
+  .ct-gemcity .ct-discount .ct-cut{width:15px;height:15px}
+  .ct-gemcity .ct-development .ct-card-name{font-size:9px}
+  .ct-gemcity .ct-market .ct-card-caption{padding:3px 0;gap:2px}
+  .ct-gemcity .ct-market .ct-jewel-cost{gap:1px;padding-inline:2px;min-height:13px}
+  .ct-gemcity .ct-market .ct-price-coin,.ct-gemcity .ct-market .ct-free{width:12px;height:12px}
+  .ct-gemcity .ct-market .ct-price-coin b{font-size:10px}
+  .ct-gemcity .ct-card-empty{min-height:62px}
+  .ct-card-mark{min-width:14px;min-height:14px;font-size:9px}
+  .ct-gemcity .ct-reserved-grid{grid-template-columns:repeat(3,minmax(0,92px));gap:6px}
+  .ct-gemcity .ct-gem-tools{padding:5px 6px}
+  .ct-gemcity .ct-gem-actions .gbtn{min-height:44px;font-size:11px;padding-inline:7px}
+  .ct-gem-notice{font-size:11px}
+  .ct-player{flex-basis:142px}
+  .ct-wallet-item .ct-cut{width:13px;height:13px}
+  .ct-gemcity .ct-patron-seal{max-height:43px}
+}
+@media(max-width:365px){
+  .ct-gemcity .ct-tier{grid-template-columns:24px minmax(0,1fr)}
+  .ct-gemcity .ct-market-row{gap:3px}
+  .ct-bank-name{font-size:8px}
 }
 """

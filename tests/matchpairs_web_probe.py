@@ -21,7 +21,7 @@ from web import _SERVED_PAGE, serve
 EVIDENCE = ROOT / "_tmp_gui" / "matchpairs-web-20261111"
 SOURCES = ("web.py", "boardgames/gallery.py", "boardgames/cards_matchpairs_web.py",
            "boardgames/cards_pending_web.py", "games_pkg/matchpairs.py",
-           "assets/boardgame/gallery/cards-matchpairs-hostess.webp")
+           "assets/boardgame/gallery/matchpairs-rooftops.webp")
 
 
 def indexed_plan(count, seed):
@@ -59,11 +59,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix="matchpairs-profile-", dir=EVIDENCE) as folder:
         tmp = Path(folder).resolve()
         assert tmp.is_relative_to(EVIDENCE.resolve())
-        StoreCoordinator.initialize_new(tmp / "store")
+        store = tmp / "store" if os.name == "nt" else None
+        if store is not None:
+            StoreCoordinator.initialize_new(store)
         cfg = replace(CFG, admin_pwd=secrets.token_urlsafe(24), bind_host="127.0.0.1",
                       audit_dir=str(tmp / "audit"), web_files_dir=str(tmp / "files"),
                       discovery_enabled=False, tray_enabled=False, persist_interval=3600)
-        hub = Hub(cfg=cfg, store_dir=str(tmp / "store"), web_password="")
+        hub = Hub(cfg=cfg, store_dir=str(store) if store else None, web_password="")
         seeds = {5: [108, 66], 2: [19, 42]}
         hub.rooms._seed_for = lambda room: seeds[len(room.players)][min(room.round_no, 1)]
         listener = serve(hub, port=0, https=False)

@@ -14,7 +14,7 @@ class Element{
 const all=(root,cls)=>[...(root.className.split(' ').includes(cls)?[root]:[]),...root.children.flatMap(child=>all(child,cls))];
 const click=e=>{if(!e.disabled&&e.onclick)e.onclick({stopPropagation(){}})};
 const ctx={document:{createElement:tag=>new Element(tag),createTextNode:text=>{const e=new Element('text');e.textContent=text;return e;}},
- Image:class{},state:{uid:7,groom:'r1',gpriv:null,gst:null},BG:{},esc:String,resIcon:()=>'',bgImg:()=>'',gnick:uid=>'玩家'+uid,
+ Image:class{},gameAppearance:()=>ctx.mode,mode:'anime',state:{uid:7,groom:'r1',gpriv:null,gst:null},BG:{},esc:String,resIcon:()=>'',bgImg:()=>'',gnick:uid=>'玩家'+uid,
  scoreHTML:()=>'',gTitle:()=>new Element('h2'),gameAPI:(op,payload)=>ctx.calls.push(JSON.parse(JSON.stringify(payload.action))),calls:[]};
 vm.createContext(ctx);vm.runInContext(data.js,ctx);
 const api=vm.runInContext('CardTableWeb',ctx);
@@ -38,7 +38,7 @@ assert.equal(all(root,'ct-album-view')[0].hidden,false);assert.equal(all(root,'c
 assert.equal(all(all(root,'ct-album-view')[0],'ct-art')[0].dataset.art,'12');assert.equal(ctx.calls.length,0);
 click(all(root,'ct-album-back')[0]);assert.equal(all(root,'ct-album-grid')[0].hidden,false);assert.equal(ctx.calls.length,0);
 let market=chooseMarket();
-assert.equal(all(market,'ct-art')[0].dataset.art,'12');assert.equal(all(market,'ct-art')[0].dataset.artFile,'gemcity-tier3.webp?v=anime-v1');
+assert.equal(all(market,'ct-art')[0].dataset.art,'12');assert.equal(all(market,'ct-art')[0].dataset.artFile,'gemcity-night-market-3.webp');
 assert.equal(ctx.calls.length,0,'selecting never buys');assert.equal(all(root,'ct-reserve').length,0,'no repeated per-card action rows');
 click(all(root,'ct-view-card')[0]);assert.equal(all(root,'ct-card-inspector')[0].hidden,false);assert.equal(ctx.calls.length,0);
 click(all(root,'ct-inspect-close')[0]);assert.equal(all(root,'ct-card-inspector')[0].hidden,true);
@@ -74,6 +74,56 @@ for(const [color,row] of [['o',0],['d',1],['r',2],['e',3],['s',4]]){
  const mismatch=api.development({...card,art:(row*4+4)%20},{});assert.equal(all(mismatch,'ct-art')[0].dataset.artFile,undefined);
 }
 assert.equal(all(api.development({tier:1,disc:'g',cost:{}},{}),'ct-jewel-g').length,0,'gold never becomes a permanent development bonus');
+ctx.mode='plain';reset();
+const roomTable=all(root,'ct-gemcity')[0];
+assert.equal(roomTable.dataset.gemAppearance,'plain');
+assert.equal(all(root,'ct-market-row').flatMap(row=>row.children).length,12);
+assert.equal(all(root,'ct-illustrated-card').length,44,'market, collection and reserved use painted cards');
+assert.ok(all(root,'ct-illustrated-card').every(e=>e.dataset.artFile.startsWith('gemcity-plain-v3-')));
+assert.equal(all(root,'ct-art').some(e=>e.dataset.artFile?.startsWith('gemcity-night-market-')),false,'ordinary skin does not load any anime render assets');
+assert.equal(all(root,'ct-patron-seal').length,5);
+assert.equal(all(root,'ct-reserved-slot').length,2);
+assert.equal(all(root,'ct-cut-g').length,3,'gold appears in bank and player wallets, not market bonuses');
+let white=api.development({...cards[0],art:4,disc:'d',cost:{s:2},pts:0},{});
+assert.equal(all(white,'ct-cut-d').length,2);
+assert.equal(all(white,'ct-illustrated-card')[0].dataset.art,'4');
+assert.equal(all(white,'ct-cut-s').length,0);
+assert.deepEqual(all(white,'ct-price-coin').map(e=>[e.dataset.gem,e.children[1].textContent]),[['s','2']]);
+click(bank('o'));assert.equal(bank('o').attrs['aria-pressed'],'true');
+click(all(root,'ct-confirm-double')[0]);assert.deepEqual(ctx.calls.pop(),{op:'take2',color:'o'});
+ctx.mode='anime';reset();
+assert.equal(all(root,'ct-gemcity')[0].dataset.gemAppearance,'anime');
+assert.ok(all(root,'ct-art').some(e=>e.dataset.artFile==='gemcity-night-market-3.webp'));
+assert.equal(all(root,'ct-art').some(e=>e.dataset.artFile?.startsWith('gemcity-patrons')),false,'illustrated skin uses heraldic seals, no restored portrait sprites');
+
+const nightNames=new Set(),nightTiles=new Set();
+for(const card of data.cards){
+ const {tier,art,title,disc,cost,pts}=card;
+ const fees=Object.entries(cost).filter(([,amount])=>amount>0);
+ for(const mode of ['plain','anime']){
+  const face=api.development(card,{mode}),image=all(face,'ct-art')[0];
+  assert.equal(face.dataset.cardId,tier+'-'+art);
+  assert.equal(face.dataset.discount,disc);
+  assert.equal(image.dataset.art,String(art));
+  assert.equal(all(face,'ct-points')[0].textContent,String(pts));
+  assert.deepEqual(all(face,'ct-price-coin').map(e=>[e.dataset.gem,Number(e.children[1].textContent)]),fees);
+  if(mode==='plain'){
+   assert.equal(face.dataset.title,title);
+   const fixed=tier===2&&(art===10||art===11);
+   assert.equal(image.dataset.artFile,fixed?'gemcity-plain-ruby-shop.webp':'gemcity-plain-v3-'+tier+'.webp');
+   if(fixed)assert.equal(image.style.backgroundPosition,(art-10)*100+'% 0%');
+  }else{
+   assert.equal(image.dataset.artFile,'gemcity-night-market-'+tier+'.webp');
+   assert.equal(image.style.backgroundPosition,((art%4)*100/3)+'% '+(Math.floor(art/4)*100/4)+'%');
+   assert.ok(face.dataset.title?.trim());
+   nightNames.add(face.dataset.title);
+   nightTiles.add(image.dataset.artFile+':'+image.style.backgroundPosition);
+  }
+ }
+}
+assert.equal(nightNames.size,60);
+assert.equal(nightTiles.size,60);
+
 function love(s,pv){setScene('lovelove',s,pv);root=new Element('main');api.lovelove(root,s);return root;}
 let loveScene={game:'lovelove',status:'playing',cur:7,alive:[7,8],dead:[],discard:[[8,2]],deck_left:8,winner_uid:null};
 love(loveScene,{hand:4,drawn:1});let picks=all(root,'ct-love-hand')[0].children;assert.equal(picks.length,2);

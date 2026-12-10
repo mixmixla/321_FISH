@@ -614,12 +614,70 @@ body.shaking{animation:moeyu-shake .6s ease-in-out}
 /* C · 有同源位图子集时：对局面板卡面叠一层白纱 + 花砖底纹（--azulejo 由 boot IIFE 注入）。 */
 body.hasBgArt #gpanel .card{background-image:linear-gradient(rgba(255,255,255,.90),rgba(255,255,255,.90)),var(--azulejo);background-size:auto,256px 256px;background-repeat:no-repeat,repeat;background-position:center,top left}
 #ghead{display:flex;align-items:center;gap:8px;font-weight:700;font-size:var(--body-font,14px);color:var(--txt)}
+.g-room-title{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0}
+.g-room-title>img,.g-room-title>svg{flex:none}
+.g-room-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ghead>.gbtn{flex:none;white-space:nowrap}
+.g-window-actions{
+  --g-window-ink:#29453f;--g-window-paper:#f4f6f1;--g-window-hover:#dfe9e2;--g-window-line:#a1afa4;--g-window-leave:#843d3e;
+  display:flex;flex:none;align-items:center;border:1px solid var(--g-window-line);border-radius:8px;
+  background:var(--g-window-paper);color:var(--g-window-ink);
+}
+body[data-game-appearance="anime"] .g-window-actions{
+  --g-window-ink:#4c3561;--g-window-paper:#f3eaf6;--g-window-hover:#e6d7ed;--g-window-line:#a78daf;--g-window-leave:#923d50;
+}
+body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
+  --g-window-ink:#402b4d;--g-window-paper:#fff1d4;--g-window-hover:#efdcba;--g-window-line:#89647d;--g-window-leave:#953641;
+}
+#ghead .g-window-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;
+  padding:0 8px;border:0;border-radius:0;background:transparent;color:inherit;box-shadow:none;
+  cursor:pointer;font:700 12px/1 system-ui,sans-serif;
+  touch-action:manipulation;
+}
+#ghead .g-window-button+.g-window-button{border-left:1px solid var(--g-window-line)}
+#ghead .g-window-button:first-child{border-radius:7px 0 0 7px}
+#ghead .g-window-button:last-child{border-radius:0 7px 7px 0}
+#ghead .g-window-button[data-window-action="leave"]{color:var(--g-window-leave)}
+#ghead .g-window-button:hover,#ghead .g-window-button:active{background:var(--g-window-hover)}
+#ghead .g-window-button:focus-visible{outline:2px solid currentColor;outline-offset:-3px;z-index:1}
+.g-window-icon{display:block;width:16px;height:16px;position:relative;box-sizing:border-box;flex:none}
+.g-window-icon:before,.g-window-icon:after{position:absolute;box-sizing:border-box}
+.g-window-icon.leave:before{content:'';inset:1px 6px 1px 0;border:1.5px solid currentColor;border-radius:2px}
+.g-window-icon.leave:after{content:'→';right:-2px;top:0;background:var(--g-window-paper);font:bold 16px/15px system-ui,sans-serif}
+.g-window-button:hover .g-window-icon.leave:after,.g-window-button:active .g-window-icon.leave:after{background:var(--g-window-hover)}
+.g-window-icon.expand{
+  background:linear-gradient(currentColor,currentColor) left top/6px 1.5px,
+    linear-gradient(currentColor,currentColor) left top/1.5px 6px,
+    linear-gradient(currentColor,currentColor) right top/6px 1.5px,
+    linear-gradient(currentColor,currentColor) right top/1.5px 6px,
+    linear-gradient(currentColor,currentColor) left bottom/6px 1.5px,
+    linear-gradient(currentColor,currentColor) left bottom/1.5px 6px,
+    linear-gradient(currentColor,currentColor) right bottom/6px 1.5px,
+    linear-gradient(currentColor,currentColor) right bottom/1.5px 6px;
+  background-repeat:no-repeat;
+}
+.g-window-icon.restore:before{content:'';width:11px;height:11px;right:0;top:0;border:1.5px solid currentColor;border-radius:2px}
+.g-window-icon.restore:after{content:'';width:11px;height:11px;left:0;bottom:0;border:1.5px solid currentColor;border-radius:2px;background:var(--g-window-paper)}
+.g-window-icon.close:before,.g-window-icon.close:after{content:'';inset:7px 0;background:currentColor;border-radius:1px;transform:rotate(45deg)}
+.g-window-icon.close:after{transform:rotate(-45deg)}
+@media(max-width:540px){
+  #ghead{gap:4px}
+  #ghead>.gbtn{padding-inline:7px}
+  .g-window-caption{display:none}
+}
 #gmain{overflow:auto;max-height:50vh}.game-appearance { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 5px; }
 .game-appearance > span { font-size:13px; font-weight:700; }
 .game-appearance [aria-pressed="true"] { color:#fff; background:#345e56; border-color:#345e56; }
 .game-appearance-note { margin:0 0 12px; color:var(--dim); font-size:12px; }
 
 /*@@SPY_WEB_CSS@@*/
+/* Splendor needs more room than the default half-height game pane. */
+#gpanel.fish-deck-room #gmain{max-height:calc(96dvh - 112px);min-height:0}
+#gpanel.fish-deck-room .card.full #gmain{max-height:none}
+@media(max-width:540px){
+  #gpanel.fish-deck-room .card{padding:9px;box-sizing:border-box}
+}
 /* Railway map and its controls share the available height, including phones. */
 #gmain:has(.tl-map){max-height:calc(90vh - 180px)}
 #gpriv{background:var(--side);border:1px dashed var(--line);border-radius:var(--r1);padding:8px 12px;font-size:var(--secondary-font,12px);color:var(--txt)}
@@ -4213,7 +4271,7 @@ function gameLobby(){
     +"<div class='game-appearance' role='group' aria-label='全局桌游外观'>"
     +"<span>桌游外观</span><button class='gbtn' type='button' data-game-appearance-choice='plain'>普通入口</button>"
     +"<button class='gbtn' type='button' data-game-appearance-choice='anime'>二次元入口</button></div>"
-    +"<div class='game-appearance-note'>本浏览器记住选择 · 双风格牌桌：谁是卧底、UNO</div>"
+    +"<div class='game-appearance-note'>本浏览器记住选择 · 双风格牌桌：谁是卧底、UNO、璀璨宝石</div>"
     +"<div class='gsec'>🎲 游戏列表（点击卡片创建房间）</div>"
     +"<div style='display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px'>"
     +"<label style='flex:1;min-width:150px'>名称/ID <input id='glQuery' type='search' placeholder='中文名或游戏 id' style='width:100%;box-sizing:border-box'></label>"
@@ -4263,7 +4321,9 @@ function renderLobby(){
     const cover=art.length?art:pastels[pi];
     const grad="linear-gradient(135deg,"+cover[0]+","+cover[1]+")";
     const c=document.createElement("div");c.className="gcard";c.dataset.game=name;
-    const imageURL=gameAppearance()==="anime"&&!["spy","uno"].includes(name)?((gallery.covers||{})[name]||""):"";
+    const mode=gameAppearance();
+    const imageURL=name==="gemcity"?"/game-art/"+(mode==="anime"?"gemcity-night-market-cover.webp":"gemcity-plain-v3-cover.webp"):
+      mode==="anime"&&!["spy","uno"].includes(name)?((gallery.covers||{})[name]||""):"";
     const coverBackground=gameAppearance()==="plain"?"#e9efec":grad;
     c.innerHTML="<div class='gallery-cover' style='background:"+coverBackground+"'>"
       +(imageURL?"<img data-gallery-cover src='"+esc(imageURL)+"' loading='lazy' decoding='async' alt=''>":"")
@@ -4327,6 +4387,15 @@ function openGamePanel(rid){uxSelectNavigation('game');
 function hideGamePanel(){if(typeof RailTable!=='undefined')RailTable.reset();uxSelectNavigation('chat');state.groom=null;state.gst=null;state.gpriv=null;state.glog=[];
   const p=$("#gpanel");if(p)p.remove()}
 function gHeadBtn(txt,fn){const b=document.createElement("button");b.className="gbtn";b.textContent=txt;b.onclick=fn;return b}
+function gWindowButton(button,action,label,description){
+  button.className="g-window-button";button.type="button";button.dataset.windowAction=action;
+  button.title=description;button.setAttribute("aria-label",description);
+  const icon=document.createElement("span");icon.className="g-window-icon "+action;
+  icon.setAttribute("aria-hidden","true");
+  const caption=document.createElement("span");caption.className="g-window-caption";caption.textContent=label;
+  button.replaceChildren(icon,caption);
+  return button;
+}
 function gBtn(txt,act,dis){const b=document.createElement("button");b.className="gbtn";b.textContent=txt;
   if(dis||!state.gst||!state.gst.room||state.gst.room.status!=="playing")b.disabled=true;
   else b.onclick=()=>gameAPI("action",{room_id:state.groom,action:act});return b}
@@ -4356,27 +4425,37 @@ function renderGamePanel(){
   const gname=room?room.game:"";
   const spySyncing=gname==="spy"&&room.room_id!==state.groom;
   p.classList.toggle("spy-room",gname==="spy");
+  p.classList.toggle("fish-deck-room",gname==="gemcity");
   const meta=state.gmeta[gname]||{};
-  const title=document.createElement("span");title.style.cssText="display:flex;align-items:center;gap:6px";
+  const title=document.createElement("span");title.className="g-room-title";
   if(room&&!spySyncing){title.appendChild(gImg(gname,20));}
   const roomSz=(room&&room.options&&room.options.size)?"·"+room.options.size+"路":"";
-  title.appendChild(document.createTextNode(spySyncing?"正在同步牌桌…":room?((meta.label||gname)+roomSz+" · "+room.room_id+" · "
-    +({created:"等待中",playing:"对局中",ended:"已结束"}[room.status]||room.status)):"已离开房间…"));
+  const roomLabel=document.createElement("span");roomLabel.className="g-room-label";
+  roomLabel.textContent=spySyncing?"正在同步牌桌…":room?((meta.label||gname)+roomSz+" · "+room.room_id+" · "
+    +({created:"等待中",playing:"对局中",ended:"已结束"}[room.status]||room.status)):"已离开房间…";
+  title.title=roomLabel.textContent;title.appendChild(roomLabel);
   head.appendChild(title);
-  const sp=document.createElement("span");sp.style.flex="1";head.appendChild(sp);
+  const controls=document.createElement("div");controls.className="g-window-actions";
+  controls.setAttribute("role","group");controls.setAttribute("aria-label","对局窗口操作");
   if(room&&!spySyncing){
     if(room.status==="created"&&room.owner_uid===state.uid)
       head.appendChild(gname==="spy"?SpyWeb.headerButton(st,"start","▶ 开始对局")
         :gHeadBtn("▶ 开始对局",()=>gameAPI("start",{room_id:room.room_id})));
-    head.appendChild(gname==="spy"?SpyWeb.headerButton(st,"leave","🚪 离开")
-      :gHeadBtn("🚪 离开",()=>gameAPI("leave",{room_id:room.room_id},true)));
+    const leave=gname==="spy"?SpyWeb.headerButton(st,"leave","离开")
+      :gHeadBtn("离开",()=>gameAPI("leave",{room_id:room.room_id},true));
+    controls.appendChild(gWindowButton(leave,"leave","离开","离开房间"));
   }
-  head.appendChild(gHeadBtn(state.gfull?"⛶ 还原":"⛶ 放大",()=>{
+  const resize=state.gfull?"restore":"expand";
+  const resizeLabel=state.gfull?"还原":"放大";
+  controls.appendChild(gWindowButton(gHeadBtn(resizeLabel,()=>{
     state.gfull=!state.gfull;
     const card=document.querySelector("#gpanel .card");
     if(card)card.classList.toggle("full",!!state.gfull);
-    renderGamePanel();}));
-  head.appendChild(gHeadBtn("✕",hideGamePanel));
+    renderGamePanel();
+    head.querySelector('[data-window-action="'+(state.gfull?"restore":"expand")+'"]')?.focus();
+  }),resize,resizeLabel,resizeLabel+"对局窗口"));
+  controls.appendChild(gWindowButton(gHeadBtn("关闭",hideGamePanel),"close","关闭","关闭窗口（留在房间）"));
+  head.appendChild(controls);
   const lb=$("#glog");lb.innerHTML="";(state.glog||[]).forEach(gLog);
   const main=$("#gmain"),priv=$("#gpriv");
   if(gname==="spy"){

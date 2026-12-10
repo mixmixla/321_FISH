@@ -47,7 +47,7 @@ ART_FILES = frozenset(COVERS.values()) | {
     "arcade-math.webp",
     "arcade-numbers.webp",
     "balatro-jokers-core.webp",
-    "cards-uno-dealer.webp",
+    "cards-uno-dealer.webp", "uno-manga-club.webp", "uno-manga-emblems.webp",
     "cards-blackjack-dealer.webp",
     "cards-matchpairs-hostess.webp",
     "spy-roundtable.webp", "spy-word-cards.webp",

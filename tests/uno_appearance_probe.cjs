@@ -44,15 +44,20 @@ if(new URL(url).hostname!=='127.0.0.1') throw Error('A loopback test server is r
   assert.equal(await plain.locator('.cu-print').evaluate(e=>getComputedStyle(e).display),'none');
   assert.equal(await anime.locator('.cu-print').evaluate(e=>getComputedStyle(e).display),'block');
   for(const p of players) assert.equal(await p.locator('.cu-dealer').count(),0);
-  assert.deepEqual(pictures[0].filter(x=>/cover-uno|cards-uno-dealer/.test(x)),[]);
+  assert.deepEqual(pictures[0].filter(x=>/cover-uno|cards-uno-dealer|uno-manga/.test(x)),[]);
+  for(const art of ['uno-manga-club.webp','uno-manga-emblems.webp']) assert.ok(pictures[1].includes('/game-art/'+art));
   assert.deepEqual(pictures[1].filter(x=>/cards-uno-dealer/.test(x)),[]);
   if(output){
    await plain.locator('#gpanel > .card').screenshot({path:path.join(output,'01-UNO-普通入口.png')});
-   await anime.locator('#gpanel > .card').screenshot({path:path.join(output,'02-UNO-二次元入口.png')});
+   await anime.locator('#gpanel > .card').screenshot({path:path.join(output,'02-UNO-二次元版.png')});
   }
   await plain.setViewportSize({width:390,height:820});
   await anime.setViewportSize({width:390,height:820});
   for(const p of players) assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  if(output){
+   await plain.screenshot({path:path.join(output,'03-UNO-普通-390px.png')});
+   await anime.screenshot({path:path.join(output,'04-UNO-二次元版-390px.png')});
+  }
   const plainUid=await plain.evaluate(()=>state.uid);
   const acted=new Set();
   for(let i=0;i<18&&acted.size<2;i++){

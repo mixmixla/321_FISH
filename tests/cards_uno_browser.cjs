@@ -10,7 +10,8 @@ const {chromium}=require(cfg.module);
   page.on('request',r=>{if(r.url().includes('cards-uno-dealer'))illustrations.push(r.url());});
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('request',r=>{if(r.url().endsWith('/api/game')&&r.method()==='POST'){const d=r.postDataJSON();if(d.op==='action')actions.push(d.action);}});
-  await page.goto(cfg.url,{waitUntil:'networkidle'});
+  await page.goto(cfg.url,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>state.uid>0);
   await page.evaluate(()=>{for(const e of document.body.children)e.style.display='none';
    const host=document.createElement('main');host.id='cards-proof';host.style.cssText='width:100%;max-width:900px;margin:20px auto';document.body.append(host);});
   async function mount(reset=true,uid=cfg.uid,forcePrivate=false){

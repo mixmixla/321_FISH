@@ -26,6 +26,7 @@ COVERS = {
 FEATURED = ("tile2048", "gomoku_solo", "tielu", "azul", "gemcity")
 ART_FILES = frozenset(COVERS.values()) | {
     "cover-junqi.webp",
+    "tile2048-walnut-cut.webp", "tile2048-ink-chronicle.webp",
     "tile2048-atlas.webp", "gomoku-board.webp", "gomoku-stones.png",
     "gemcity-plain-v3-1.webp", "gemcity-plain-v3-2.webp", "gemcity-plain-v3-3.webp",
     "gemcity-plain-v3-cover.webp", "gemcity-plain-ruby-shop.webp", "gemcity-night-market-cover.webp",
@@ -53,7 +54,7 @@ ART_FILES = frozenset(COVERS.values()) | {
     "arcade-atelier.webp",
     "azul-harbor.webp", "azul-carp-kiln.webp",
     "drawguess-paper.webp", "drawguess-inkrush.webp",
-    "arcade-math.webp",
+    "arcade-math.webp", "calc24-drafting.webp", "calc24-club.webp",
     "arcade-numbers.webp",
     "balatro-jokers-core.webp",
     "cards-uno-dealer.webp", "uno-manga-club.webp", "uno-manga-emblems.webp",

@@ -147,10 +147,10 @@ def test_package_and_render_contracts_are_self_contained():
     assert "grid" not in snap
     for direction in ("left", "right", "up", "down"):
         assert direction in WEB_JS
-    assert "touchstart" in WEB_JS and "touchend" in WEB_JS
-    assert "tile2048-atlas.webp" in WEB_CSS
+    assert "pointerdown" in WEB_JS and "pointerup" in WEB_JS
+    assert "tile2048-walnut-cut.webp" in WEB_CSS
+    assert "tile2048-ink-chronicle.webp" in WEB_CSS
     assert "dataset.stage" in WEB_JS
-    assert ".t2048-cell.has-tile{color:#fff" in WEB_CSS
     assert "box-sizing:border-box" in WEB_CSS
     assert "min-width:0" in WEB_CSS
     assert "touch-action:none" in WEB_CSS

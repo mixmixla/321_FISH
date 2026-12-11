@@ -113,31 +113,310 @@ def click(ui,x,y):
         return
 
 
-WEB_JS=r"""
-const MathTable=(()=>{
- function el(tag,cls,value){const e=document.createElement(tag);e.className=cls||'';if(value!=null)e.textContent=value;return e;}
- function active(s){const r=state.gst&&state.gst.room||{};return (r.players||s.players||[]).includes(state.uid)&&!(r.spectators||[]).includes(state.uid)&&r.status==='playing'&&s.status==='answering'&&s.solved_uid==null;}
- function used(cards,expr,picked){const counts={};for(const n of expr.match(/\d+/g)||[])counts[Number(n)]=(counts[Number(n)]||0)+1;const set=new Set();for(const i of [...picked,...cards.map((_,i)=>i)])if(!set.has(i)&&counts[cards[i]]>0){set.add(i);counts[cards[i]]--;}return set;}
- function render(box,s){
-  const r=state.gst&&state.gst.room||{},context=JSON.stringify([state.groom,r.round,s.round,state.uid]);if(state.calcContext!==context){state.calcContext=context;state.calcExpr='';state.calcPicked=[];}const cards=s.cards||[],on=active(s),expr=state.calcExpr||'',picked=state.calcPicked||[],taken=used(cards,expr,picked);
-  const captured={room:state.gst&&state.gst.room,round:state.gst&&state.gst.room&&state.gst.room.round,uid:state.uid,token:state.token,rid:state.groom};const sceneCurrent=()=>state.gst&&state.gst.room===captured.room&&state.gst.state===s&&state.gst.room.round===captured.round&&state.uid===captured.uid&&state.token===captured.token&&state.groom===captured.rid;
-  const root=el('section','calc-table');root.append(el('h3','','星算社 / 24点'),el('p','calc-hint',s.solved_uid!=null?'答对！ '+s.win_expr+' = 24':s.status==='ended'?'最终结算':'第 '+s.round+' 轮 · 余 '+s.wait+' 秒'));
-  const scores=el('div','calc-scores');(s.players||[]).forEach(u=>scores.append(el('span',u===state.uid?'mine':'',gnick(u)+(u===state.uid?'·我':'')+' '+((s.scores||{})[u]||0)+'分')));root.append(scores);
-  let input;function current(){return sceneCurrent()&&active(s)&&context===state.calcContext;}
-  function pull(){const value=input?input.value:state.calcExpr||'';if(value!==state.calcExpr)state.calcPicked=[];state.calcExpr=value;return value;}
-  function update(value){state.calcExpr=value;renderGamePanel();}
-  const row=el('div','calc-cards');cards.forEach((v,i)=>{const b=el('button','calc-card'+(taken.has(i)?' used':''));b.type='button';b.dataset.index=i;b.dataset.value=v;b.disabled=!on||taken.has(i);b.setAttribute('aria-label','数字牌 '+v+(taken.has(i)?' 已用':' 加入算式'));const image=el('span','calc-art');image.style.backgroundPosition=(i%2*100)+'% '+(Math.floor(i/2)*100)+'%';image.setAttribute('role','img');image.setAttribute('aria-label','星算社成员原画');b.append(image,el('b','calc-value',String(v)),el('small','',taken.has(i)?'已用 ✓':'点击加入算式'));b.onclick=()=>{if(!current())return;const value=pull();if(used(cards,value,state.calcPicked||[]).has(i))return;state.calcPicked=[...(state.calcPicked||[]),i];update(value+(/[\d)]$/.test(value)?'*':'')+v);};row.append(b);});root.append(row);
-  root.append(el('p','calc-hint','四张牌各用一次，四则运算凑出24'));
-  const form=el('form','calc-workbench'),work=el('div','calc-writing');input=el('input');input.type='text';input.value=expr;input.placeholder='点牌组合，或直接写表达式';input.setAttribute('aria-label','凑24的表达式');input.disabled=!on;input.oninput=()=>{state.calcExpr=input.value;state.calcPicked=[];};work.append(input);
-  const tokens=el('div','calc-tokens');['+','-','*','/','(',')','⌫','C'].forEach(t=>{const b=el('button','calc-token',({'*':'×','/':'÷'})[t]||t);b.type='button';b.dataset.token=t;b.disabled=!on;b.setAttribute('aria-label',t==='⌫'?'撤回一字':t==='C'?'清空表达式':'运算 '+t);b.onclick=()=>{if(!current())return;const value=pull();update(t==='C'?'':t==='⌫'?value.slice(0,-1):value+t);};tokens.append(b);});work.append(tokens);
-  const seal=el('button','calc-seal',s.status==='answering'?'24':'✓');seal.type='submit';seal.setAttribute('aria-label','提交表达式凑24');seal.disabled=!on;form.onsubmit=e=>{e.preventDefault();if(!current())return;const value=pull().trim();if(value)gameAPI('action',{room_id:state.groom,action:{expr:value}});};form.append(work,seal);root.append(form);
-  if(s.win_expr)root.append(el('p','calc-result',gnick(s.solved_uid)+'：'+s.win_expr+' =24'));
-  box.append(root);
- }
- return {render};
+WEB_JS = r"""
+const MathTable = (() => {
+  function el(tag, cls, value) {
+    const node = document.createElement(tag);
+    node.className = cls || '';
+    if (value != null) node.textContent = value;
+    return node;
+  }
+
+  // One slot per character. Keep the identity of surviving digits across edits,
+  // including when a player taps the second of two equal cards first.
+  function assignCards(cards, value, identities) {
+    const used = new Set(identities.filter(i => i != null));
+    for (let pos = 0; pos < value.length; pos++) {
+      if (identities[pos] != null || !/[1-9]/.test(value[pos])) continue;
+      const index = cards.findIndex((n, i) => String(n) === value[pos] && !used.has(i));
+      if (index >= 0) {
+        identities[pos] = index;
+        used.add(index);
+      }
+    }
+    return used;
+  }
+
+  function render(box, s) {
+    const room = state.gst.room, uid = state.uid, rid = state.groom, token = state.token;
+    const context = JSON.stringify([rid, room.round, s.round, uid, token]);
+    if (state.calcDesk?.context !== context) state.calcDesk = {context, value:'', ids:[]};
+    const draft = state.calcDesk, cards = s.cards || [];
+    const on = room.status === 'playing' && s.status === 'answering' && s.solved_uid == null
+      && (room.players || s.players || []).includes(uid) && !(room.spectators || []).includes(uid);
+    function current() {
+      return on && root.isConnected && state.gst?.room === room && state.gst?.state === s
+        && state.uid === uid && state.token === token && state.groom === rid;
+    }
+    const anime = gameAppearance() === 'anime';
+    const root = el('section', 'calc-table' + (anime ? ' calc-club' : ''));
+    const hero = el('header','calc-hero');
+    const title = el('div', 'calc-title');
+    title.append(el('span', '', anime ? '放学后算式社' : '方格演算簿'), el('h3', '', '24 点'));
+    hero.append(title);
+    const desk = el('div','calc-desk');
+    const strip = el('div','calc-strip');
+    strip.append(el('strong','calc-round', '第 ' + s.round + ' 轮'));
+    const scores = el('div','calc-scores');
+    for (const u of s.players || []) {
+      const score = el('span', u === uid ? 'mine' : '');
+      score.append(el('span','',gnick(u)), el('b','', String(s.scores?.[u] || 0)));
+      score.title = gnick(u) + (u === uid ? '（我）' : '') + ' · ' + (s.scores?.[u] || 0) + ' 分';
+      scores.append(score);
+    }
+    const clock = el('div','calc-clock');
+    const dial = el('i','calc-dial'), seconds = el('b');
+    clock.append(dial, seconds);
+    if (draft.frame !== s) {
+      draft.frame = s;
+      draft.deadline = performance.now() + 1000 * (s.wait || 0);
+    }
+    function tick() {
+      const left = Math.max(0, Math.ceil((draft.deadline - performance.now()) / 1000));
+      seconds.textContent = s.status === 'answering' ? left + 's' : '停';
+      clock.setAttribute('aria-label', s.status === 'answering' ? '剩余 ' + left + ' 秒' : '计时结束');
+      dial.style.setProperty('--angle', (left * 6) + 'deg');
+      if (left && s.status === 'answering') setTimeout(() => { if (root.isConnected) tick(); }, 200);
+    }
+    tick();
+    strip.append(scores, clock);
+    const row = el('div','calc-cards'), buttons = [];
+    const form = el('form','calc-workbench'), writing = el('div','calc-writing');
+    const input = el('input');
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('aria-label','凑24的表达式');
+    input.placeholder = on ? '写下算式…' : '…';
+    const timedOut = s.status === 'revealed' && s.solved_uid == null;
+    if (timedOut) {
+      const event = (state.gst.events || []).find(msg => msg.includes('参考解：'));
+      if (event) draft.hint = event.split('参考解：').pop();
+    }
+    input.value = s.win_expr || (timedOut ? draft.hint || '' : draft.value);
+    input.disabled = !on;
+
+    function syncCards() {
+      const value = input.value;
+      const ids = value === draft.value ? draft.ids : Array(value.length).fill(null);
+      const used = assignCards(cards, value, ids);
+      buttons.forEach((button, i) => {
+        const taken = used.has(i);
+        button.disabled = !on || taken;
+        button.classList.toggle('used', taken);
+        button.setAttribute('aria-label', '第 ' + (i+1) + ' 张数字牌 ' + cards[i] + (taken ? ' 已入槽' : ' 加入算式'));
+      });
+    }
+    // For handwritten input use the browser's edit range to disambiguate equal
+    // digits. Pasted text and input methods can replace any part of the line.
+    let editRange;
+    input.onbeforeinput = event => {
+      let start = input.selectionStart, end = input.selectionEnd;
+      if (start === end && event.inputType === 'deleteContentBackward') start = Math.max(0,start-1);
+      if (start === end && event.inputType === 'deleteContentForward') end = Math.min(input.value.length,end+1);
+      editRange = [start,end];
+    };
+    input.oninput = () => {
+      if (!current()) return;
+      const old = draft.value, next = input.value;
+      let prefix = 0, suffix = 0;
+      while (prefix < (editRange?.[0] ?? old.length) && prefix < next.length && old[prefix] === next[prefix]) prefix++;
+      while (suffix < old.length - Math.max(prefix, editRange?.[1] ?? prefix)
+          && suffix < next.length-prefix && old[old.length-1-suffix] === next[next.length-1-suffix]) suffix++;
+      draft.ids = draft.ids.slice(0,prefix).concat(Array(next.length-prefix-suffix).fill(null),
+        draft.ids.slice(old.length-suffix));
+      draft.value = next;
+      editRange = null;
+      syncCards();
+    };
+
+    function write(start, end, text, cardIndex) {
+      const ids = Array(text.length).fill(null);
+      if (cardIndex != null) ids[ids.length-1] = cardIndex;
+      draft.ids.splice(start, end-start, ...ids);
+      draft.value = draft.value.slice(0,start) + text + draft.value.slice(end);
+      input.value = draft.value;
+      syncCards();
+    }
+    const marks = ['◆','●','▲','■'];
+    cards.forEach((v,i) => {
+      const button = el('button','calc-card');
+      button.type = 'button';
+      button.dataset.index = i;
+      button.dataset.value = v;
+      const mark = el('span','calc-mark',marks[i]);
+      const value = el('b','calc-value',String(v));
+      const dots = el('span','calc-pips');
+      for (let j=0; j<v; j++) dots.append(el('i'));
+      button.append(mark, value, dots, el('span','calc-check','✓'));
+      button.onclick = () => {
+        if (!current() || draft.ids.includes(i)) return;
+        write(draft.value.length, draft.value.length, (/[\d)]\s*$/.test(draft.value) ? '*' : '') + v, i);
+      };
+      buttons.push(button);
+      row.append(button);
+    });
+    syncCards();
+    const tokens = el('div','calc-tokens');
+    for (const t of ['+','-','*','/','(',')','⌫','C']) {
+      const glyph = {'*':'×','/':'÷','-':'−','C':'↺'}[t] || t;
+      const button = el('button','calc-token',glyph);
+      button.type = 'button';
+      button.dataset.token = t;
+      button.disabled = !on;
+      button.title = t === '⌫' ? '撤回一字' : t === 'C' ? '清空表达式' : '运算 ' + glyph;
+      button.setAttribute('aria-label',button.title);
+      button.onclick = () => {
+        if (!current()) return;
+        const end = draft.value.length;
+        if (t === 'C') write(0,end,'');
+        else if (t === '⌫') write(Math.max(0,end-1),end,'');
+        else write(end,end,t);
+      };
+      tokens.append(button);
+    }
+    let caption = '每张牌用一次';
+    if (s.status === 'ended') caption = '最终得分';
+    else if (s.solved_uid != null) caption = gnick(s.solved_uid) + ' · 答对 +1';
+    else if (timedOut) caption = draft.hint ? '时间到 · 参考解' : '时间到 · 本轮无人得分';
+    const note = el('label','calc-caption',caption);
+    note.htmlFor = input.id = 'calc24-expression';
+    const seal = el('button','calc-seal',on ? '✓' : (s.win_expr || draft.hint ? '=24' : '24'));
+    seal.type = 'submit';
+    seal.title = '提交表达式凑24';
+    seal.setAttribute('aria-label', seal.title);
+    seal.disabled = !on;
+    note.setAttribute('aria-live','polite');
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const expr = input.value.trim();
+      if (!current() || !expr) return;
+      try {
+        const reply = await gameAPI('action',{room_id:rid,action:{expr}});
+        if (current() && !reply.ok && expr === input.value.trim()) note.textContent = reply.error || '提交失败';
+      } catch {
+        if (current()) note.textContent = '提交失败，请重试';
+      }
+    };
+    writing.append(note,input);
+    form.append(writing,seal,tokens);
+    desk.append(strip,row,form);
+    root.append(hero, desk);
+    box.append(root);
+  }
+  return {render};
 })();
 """
 
-WEB_CSS=r"""
-#gmain:has(.calc-table){max-height:calc(90vh - 145px)}.calc-table{background:#f5edda;color:#253e4c;padding:13px;border:1px solid #c8b384;border-radius:10px}.calc-table h3{font-size:18px;margin:0}.calc-hint{font-size:11px;color:#747858;margin:8px 0 12px}.calc-scores{display:flex;gap:10px;font-size:11px;flex-wrap:wrap;margin-bottom:15px}.calc-scores .mine{color:#3d695a;font-weight:700}.calc-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}#gmain .calc-card{position:relative;display:block;min-width:0;padding:3px;background:#fffdf1;color:#253e4c;border:1px solid #b79656;border-radius:3px;box-shadow:2px 3px 0 #c7b793;cursor:pointer;font:inherit}.calc-art{display:block;aspect-ratio:1;background:url('/game-art/arcade-math.webp');background-size:200% 200%}.calc-card small{display:block;font-size:9px;margin:6px 0}.calc-card .calc-value{position:absolute;top:7px;left:6px;background:#fff6db;border:2px solid #b79656;border-radius:50%;width:31px;height:31px;line-height:28px;font-size:22px;color:#253e4c}.calc-card.used{transform:translateY(5px);outline:2px solid #3d695a}.calc-card:disabled{cursor:default;opacity:1}.calc-workbench{display:flex;gap:10px;align-items:center;margin-top:12px}.calc-writing{flex:1;min-width:0}.calc-writing input{box-sizing:border-box;width:100%;font:17px Consolas,monospace;border:1px solid #b79656;border-radius:3px;background:#fffdf4;color:#253e4c;padding:7px 8px}.calc-tokens{display:flex;gap:4px;justify-content:space-between;margin-top:13px}#gmain .calc-token{width:29px;height:29px;padding:0;border:2px solid #ad8a4b;border-radius:50%;background:#e3cf9d;color:#253e4c;font-size:17px;box-shadow:0 2px 0 #b79a62;flex-shrink:0}#gmain .calc-seal{width:67px;height:67px;flex-shrink:0;border-radius:50%;border:3px double #d5b879;background:#a24958;color:#fff3d3;font-size:28px;padding:0;box-shadow:1px 3px 0 #73333e}.calc-seal:disabled{opacity:.5}.calc-result{font:15px Consolas,monospace;color:#3d695a}.calc-table button:focus-visible{outline:3px solid #3d695a;outline-offset:3px}@media(max-width:420px){.calc-table{padding:9px}.calc-cards{gap:5px}.calc-card .calc-value{width:25px;height:25px;line-height:23px;font-size:19px;top:4px;left:4px}.calc-card small{font-size:8px}.calc-workbench{gap:7px}#gmain .calc-seal{width:50px;height:50px;font-size:23px}#gmain .calc-token{width:25px;height:25px;font-size:14px}.calc-tokens{gap:2px}.calc-writing input{font-size:13px;padding:7px 4px}}
+WEB_CSS = r"""
+#gmain:has(.calc-table){max-height:calc(90dvh - 82px)}
+#gpanel .card:has(.calc-table) #glog{display:none}
+body:has(.calc-table) #status:not(:empty){
+  z-index:1001;padding:5px 10px;background:#fff8e8;color:#462f23;border:1px solid #997e5b;
+}
+.calc-table{
+  --ink:#223f3b;--accent:#975632;--edge:#81938a;--paper:#faf4e5;--grid:#abb6a633;
+  color:var(--ink);background:var(--paper);border:1px solid var(--edge);overflow:hidden;
+  font:15px/1.3 system-ui,sans-serif;color-scheme:light;
+}
+.calc-table.calc-club{
+  --ink:#092e50;--accent:#bb391d;--edge:#17405c;--paper:#fff1d2;--grid:#ce613320;
+  border:2px solid var(--ink);
+}
+.calc-table *{box-sizing:border-box}
+.calc-hero{
+  min-height:104px;height:clamp(110px,19vw,184px);display:flex;align-items:center;
+  padding:12px 5%;border-bottom:2px solid var(--ink);
+  background:#eee3c8 url('/game-art/calc24-drafting.webp') center 48% / cover no-repeat;
+}
+.calc-club .calc-hero{background-image:url('/game-art/calc24-club.webp');border-bottom-width:4px}
+.calc-title{color:var(--ink);transform:rotate(-2deg)}
+.calc-title span{font-size:clamp(12px,2vw,17px);font-weight:750;letter-spacing:.14em}
+.calc-title h3{font:italic bold clamp(38px,6.5vw,70px)/1.05 Georgia,serif;color:inherit;margin:2px 0 0}
+.calc-club .calc-title h3{font-weight:1000;font-family:system-ui,sans-serif;text-shadow:2px 2px #fff1d2,4px 4px #e3663e}
+.calc-desk{
+  padding:0 clamp(12px,3.5vw,32px) clamp(14px,2.5vw,24px);
+  background:linear-gradient(var(--grid) 1px, transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),var(--paper);
+  background-size:16px 16px;
+}
+.calc-club .calc-desk{background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:5px 5px}
+.calc-strip{display:flex;align-items:center;gap:12px;padding:12px 0;font-size:13px}
+.calc-round{white-space:nowrap;border-bottom:2px solid var(--accent)}
+.calc-scores{flex:1;min-width:0;display:flex;gap:3px 12px;flex-wrap:wrap}
+.calc-scores>span{display:inline-flex;align-items:baseline;gap:4px;max-width:100%}
+.calc-scores span span{max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calc-scores b{font:700 16px Georgia,serif}
+.calc-scores .mine{color:var(--accent)}
+.calc-clock{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font:700 15px monospace}
+.calc-dial{position:relative;width:29px;height:29px;border-radius:50%;border:2px solid var(--ink);background:
+ radial-gradient(circle,var(--paper) 58%,transparent 61%),repeating-conic-gradient(var(--edge) 0 3deg,var(--paper) 3deg 30deg);box-shadow:1px 1px 0 var(--edge)}
+.calc-dial:after{content:'';position:absolute;width:2px;left:calc(50% - 1px);height:40%;bottom:50%;background:var(--accent);transform-origin:bottom;transform:rotate(var(--angle))}
+.calc-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,2vw,17px);align-items:center;padding:4px 2px 15px}
+#gmain .calc-card{
+  width:100%;height:clamp(92px,20vw,149px);padding:0;position:relative;
+  border:1px solid var(--edge);border-radius:6px;color:var(--ink);
+  box-shadow:0 2px 0 #ebe1ce,0 3px 0 var(--edge),1px 5px 6px #352a202e;
+  background:linear-gradient(122deg,#fffdf2,#f0e8d6);cursor:pointer;opacity:1;
+}
+#gmain .calc-card:before{content:'';position:absolute;inset:5px;border:1px solid #a6afa3;border-radius:3px}
+#gmain .calc-card:nth-child(odd){transform:rotate(-1.8deg)}
+#gmain .calc-card:nth-child(even){transform:rotate(1.2deg)}
+.calc-mark{position:absolute;top:9%;left:11%;font:700 clamp(10px,2vw,16px)/1 Georgia,serif}
+.calc-card:nth-child(even) .calc-mark{color:var(--accent)}
+.calc-value{display:block;font:italic 700 clamp(38px,8vw,73px)/1 Georgia,serif}
+.calc-pips{position:absolute;bottom:11%;left:8%;width:84%;display:flex;justify-content:center;gap:2px}
+.calc-pips i{width:clamp(3px,.62vw,7px);aspect-ratio:1;background:currentColor;border-radius:50%}
+.calc-check{display:none}
+#gmain .calc-card.used{
+  background:repeating-linear-gradient(45deg,#ffffff15 0 1px,transparent 1px 5px),var(--ink);
+  color:#fff5dc;transform:translateY(4px);box-shadow:inset 1px 3px 4px #0004;
+}
+.calc-card.used .calc-pips,.calc-card.used .calc-mark{display:none}
+.calc-card.used .calc-value{position:absolute;top:9%;left:11%;font-size:clamp(15px,3vw,24px)}
+.calc-card.used .calc-check{display:block;font:bold clamp(30px,6vw,56px)/1 system-ui}
+#gmain .calc-club .calc-card{border:2px solid var(--ink);border-radius:2px;background:#fff8dc;box-shadow:3px 4px 0 var(--ink)}
+#gmain .calc-club .calc-card:before{border:0;border-bottom:3px solid var(--accent);border-radius:0}
+.calc-club .calc-value{font-family:system-ui,sans-serif;font-weight:1000;text-shadow:2px 2px #efab81}
+#gmain .calc-club .calc-card.used{background:repeating-linear-gradient(-45deg,#ffffff1b 0 2px,transparent 2px 7px),var(--ink);box-shadow:1px 1px var(--ink)}
+.calc-club .used .calc-value{text-shadow:none}
+.calc-workbench{
+  margin:4px 0 0;padding:10px clamp(8px,2vw,18px) 12px;display:grid;
+  grid-template-columns:minmax(0,1fr) auto;gap:9px 10px;align-items:center;background:#fffbed;
+  border-left:3px double var(--edge);box-shadow:0 2px 3px #312d233b;
+  background-image:repeating-linear-gradient(0deg,transparent 0 23px,#aebbad54 23px 24px);
+}
+.calc-club .calc-workbench{border:2px solid var(--ink);box-shadow:3px 3px var(--ink)}
+.calc-writing{min-width:0}
+.calc-caption{display:block;color:var(--accent);font-size:12px;font-weight:700}
+#gmain .calc-writing input{
+  width:100%;height:40px;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);opacity:1;
+  font:italic 600 clamp(18px,3.5vw,28px)/1.2 Georgia,serif;padding:2px 3px;letter-spacing:.03em;
+}
+.calc-writing input::placeholder{font:italic 16px Georgia,serif;color:#626d67}
+#gmain .calc-seal{
+  width:52px;height:52px;border:4px double currentColor;border-radius:50%;
+  background:#fff6e4;color:var(--accent);transform:rotate(-7deg);font:900 29px/1 Georgia,serif;
+  box-shadow:1px 2px 0 #8a65404d;padding:0;cursor:pointer;
+}
+#gmain .calc-seal:disabled{opacity:.85;font-size:17px}
+.calc-tokens{grid-column:1/-1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(2px,1vw,8px)}
+#gmain .calc-token{
+  position:relative;isolation:isolate;min-width:0;height:44px;padding:0;border:0;color:var(--ink);
+  border-radius:0;background:transparent;box-shadow:none;font:700 23px/1 Georgia,serif;cursor:pointer;
+}
+#gmain .calc-token:before{
+  content:'';position:absolute;z-index:-1;inset:4px 1px;border:1px solid #b99e78;border-radius:4px;
+  background:linear-gradient(150deg,#ffeed0,#e6d1ac);box-shadow:0 2px 0 #a58c67;
+}
+#gmain .calc-club .calc-token:before{border:1.5px solid var(--ink);background:#f6cb9e;box-shadow:2px 2px 0 var(--ink);transform:skew(-5deg)}
+#gmain .calc-token:nth-last-child(-n+2):before{background:#f2ddcf}
+#gmain .calc-table button:disabled{cursor:default}
+#gmain .calc-table :is(button,input):focus-visible{outline:3px solid #18698f;outline-offset:2px}
+@media(max-width:480px){
+  .calc-strip{gap:8px;font-size:12px}
+  .calc-desk{padding-inline:9px}
+  .calc-workbench{gap:6px;padding-inline:6px}
+  .calc-tokens{gap:2px 6px;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .calc-seal{justify-self:end}
+}
 """

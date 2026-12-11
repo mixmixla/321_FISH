@@ -119,7 +119,8 @@ def _SERVED_PAGE():
         "covers": {name: cover_url(name) for name in COVERS},
         "featured": FEATURED, "rpsHands": rps_hands,
     }))
-    from boardgames.gomoku_art import WEB_JS as gomoku_art_js
+    from boardgames.gomoku_art import WEB_JS as gomoku_art_js, WEB_CSS as gomoku_css
+    page = page.replace("@@GOMOKU_CSS@@", gomoku_css)
     page = page.replace('/*@@GOMOKU_ART@@*/', gomoku_art_js)
     try:
         from boardgames.registry import web_parts
@@ -796,6 +797,7 @@ body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
 }
 @@UX_CHAT_CSS@@
 @@UX_GAME_CSS@@
+@@GOMOKU_CSS@@
 @@CARD_TABLE_CSS@@
 @@RAIL_CSS@@
 @@KAITUO_CSS@@
@@ -4456,7 +4458,10 @@ function renderGamePanel(){
   }),resize,resizeLabel,resizeLabel+"对局窗口"));
   controls.appendChild(gWindowButton(gHeadBtn("关闭",hideGamePanel),"close","关闭","关闭窗口（留在房间）"));
   head.appendChild(controls);
-  const lb=$("#glog");lb.innerHTML="";(state.glog||[]).forEach(gLog);
+  const gomokuRoom=gname==="gomoku" || gname==="gomoku_solo";
+  const lb=$("#glog");
+  if(gomokuRoom) updateGomokuRail(lb,st);
+  else {lb.innerHTML="";(state.glog||[]).forEach(gLog);}
   const main=$("#gmain"),priv=$("#gpriv");
   if(gname==="spy"){
     priv.style.display="none";priv.replaceChildren();main.inert=false;
@@ -4477,9 +4482,10 @@ function renderGamePanel(){
   if(!s){main.textContent="等待状态…";return}
   const fn=GRENDER[gname];
   if(fn)fn(main,s);else main.textContent="暂不支持的游戏渲染";
-  gCommonBar(main,s);
+  if(!gomokuRoom)gCommonBar(main,s);
   if(room.status==="ended"){
     main.querySelectorAll("button,input,select").forEach(e=>e.disabled=true);
+    if(gomokuRoom)return;  // The result and reset notice are in the board and its journal.
     const note=document.createElement("div");note.className="gsec";
     note.textContent=gname==="tielu"?"🏁 本局结束，保留结算 30 秒后回到房间":"🏁 本局结束，3 秒后自动回到房间";main.prepend(note);return;}
   const pv=(gname==="tielu"||gname==="gemcity"||gname==="lovelove"||gname==="betrayal"||gname==="drawguess"||gname==="balatro"||gname==="uno"||gname==="matchpairs")?null:state.gpriv;if(pv){
@@ -4530,59 +4536,8 @@ const RAIL_TICKET_COUNT=0;  /* 构建期替换为真实票证数量，占位保�
 /*@@MANOR_JS@@*/
 const GRENDER={
   guess_number(box,s){NumberTable.render(box,s);},
-  gomoku_solo(box,s){ GRENDER.gomoku(box,s); },
-  gomoku(box,s){
-    const n=s.board.length,cell=24,pad=26,W=n*cell+pad*2;
-    const info=document.createElement("div");info.style.cssText="text-align:center;margin-bottom:4px;font-size:13px";
-    info.innerHTML=(s.solo?((s.players||[]).includes(state.uid)?"你执黑 · 电脑执白 · ":"观战 · 电脑执白 · "):"")
-      +(s.winner_uid!=null?"🏆 "+esc(gnick(s.winner_uid))+" 获胜"
-      :(s.draw?"平局":"轮到 "+esc(gnick(s.turn_uid))+(s.turn_uid===state.uid?"（你执子）":"")));
-    box.appendChild(info);
-    const mine=s.winner_uid==null&&!s.draw&&s.turn_uid===state.uid;
-    const host=document.createElement('div');host.className='gomoku-host';
-    host.style.cssText='display:flex;gap:12px;align-items:center;max-width:'+W+'px;margin:5px auto 8px;background:#fff7e9;border:1px solid #d3bc8d;border-radius:7px;color:#55452d';
-    const portrait=document.createElement('div');portrait.setAttribute('role','img');portrait.setAttribute('aria-label','棋馆女棋手');
-    portrait.style.cssText='width:92px;height:68px;flex:none;border-radius:6px;background:url(/game-art/cover-gomoku.webp?v=anime-v1) 0 30% / 233% auto no-repeat';
-    const welcome=document.createElement('div');welcome.innerHTML='<b>五子棋 · 棋馆</b><br><small>点击交叉点，恰好五连获胜</small>';host.append(portrait,welcome);box.appendChild(host);
-    const cv=document.createElement("canvas");cv.width=W;cv.height=W;
-    cv.style.cssText="display:block;max-width:100%;height:auto;margin:0 auto;background:#d9a45b;border-radius:6px;touch-action:manipulation;cursor:"
-      +(mine?"pointer":"default");
-    box.appendChild(cv);
-    const ctx=cv.getContext("2d");
-    const art=typeof createGomokuArtPainter==="function"
-      ?createGomokuArtPainter(cv,paint):null;
-    function paint(){
-    ctx.clearRect(0,0,W,W);
-    if(art)art.board(0,0,W,W);
-    // 坐标：列 A~O、行 1~15（BGA 默认显示坐标）
-    ctx.fillStyle="#5a3d16";ctx.font="11px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
-    for(let i=0;i<n;i++){
-      ctx.fillText(String.fromCharCode(65+i),pad+i*cell,pad-14);
-      ctx.fillText(String(i+1),pad-16,pad+i*cell);}
-    ctx.strokeStyle="#6b4a1b";
-    for(let i=0;i<n;i++){
-      ctx.beginPath();ctx.moveTo(pad+i*cell,pad);ctx.lineTo(pad+i*cell,pad+(n-1)*cell);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(pad,pad+i*cell);ctx.lineTo(pad+(n-1)*cell,pad+i*cell);ctx.stroke();}
-    // 天元/星位
-    ctx.fillStyle="#5a3d16";
-    for(const h of [[3,3],[11,3],[3,11],[11,11],[7,7]]){
-      if(h[0]<n&&h[1]<n){ctx.beginPath();ctx.arc(pad+h[0]*cell,pad+h[1]*cell,3,0,7);ctx.fill();}}
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){const v=s.board[y][x];if(!v)continue;
-      if(art){art.stone(pad+x*cell,pad+y*cell,cell*0.42,v);continue;}
-      ctx.beginPath();ctx.arc(pad+x*cell,pad+y*cell,cell*0.42,0,7);
-      ctx.fillStyle=v===1?"#111":"#fff";ctx.fill();ctx.stroke();}
-    if(s.last_move&&art)art.last(pad+s.last_move[0]*cell,pad+s.last_move[1]*cell,cell*.42);
-    else if(s.last_move){ctx.beginPath();
-      ctx.arc(pad+s.last_move[0]*cell,pad+s.last_move[1]*cell,3,0,7);
-      ctx.fillStyle="#e33";ctx.fill();}
-    }
-    paint();
-    if(mine)
-      cv.onclick=e=>{const r=cv.getBoundingClientRect();
-        const x=Math.round(((e.clientX-r.left)*W/r.width-pad)/cell),y=Math.round(((e.clientY-r.top)*W/r.height-pad)/cell);
-        if(x<0||y<0||x>=n||y>=n||s.board[y][x])return;
-        gameAPI("action",{room_id:state.groom,action:{x:x,y:y}});};
-  },
+  gomoku_solo: renderGomoku,
+  gomoku: renderGomoku,
   connect4(box,s){
     const rows=s.board.length,cols=s.board[0].length;
     const info=document.createElement("div");info.style.cssText="text-align:center;margin-bottom:6px;font-size:13px";

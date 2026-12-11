@@ -47,6 +47,7 @@ ART_FILES = frozenset(COVERS.values()) | {
     "halloween-ring.webp", "halloween-gong.webp", "halloween-fruits.webp",
     "arcade-bell.png",
     "arcade-yacht.webp",
+    "yahtzee-lab.webp", "yahtzee-wood.webp",
     "arcade-atelier.webp",
     "azul-harbor.webp", "azul-carp-kiln.webp",
     "drawguess-paper.webp", "drawguess-inkrush.webp",

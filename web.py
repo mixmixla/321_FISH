@@ -113,6 +113,10 @@ def _SERVED_PAGE():
     _resico['__fallback'] = resource_icon_svg('', 18)
     page = page.replace('@@UX_RESOURCE_ICONS@@', _js_json_literal(_resico))
     page = page.replace('@@UX_BG_ASSETS@@', _js_json_literal(_bg_assets_subset()))
+    from boardgames.connect4_web import WEB_CSS as connect4_css, WEB_JS as connect4_js
+    page = page.replace("/*@@CONNECT4_JS@@*/", connect4_js).replace("@@CONNECT4_CSS@@", connect4_css)
+    from boardgames.disc_table_web import WEB_CSS as disc_css, WEB_JS as disc_js
+    page = page.replace('/*@@DISC_JS@@*/', disc_js).replace('@@DISC_CSS@@', disc_css)
     from boardgames.rps_table import HANDS as rps_hands
     from boardgames.gallery import COVERS, FEATURED, cover_url
     page = page.replace('@@UX_GALLERY@@', _js_json_literal({
@@ -134,6 +138,8 @@ def _SERVED_PAGE():
     page = page.replace('@@CARD_TABLE_CSS@@', card_css)
     from boardgames.kaituo_web import WEB_JS as kaituo_js, WEB_CSS as kaituo_css
     page = page.replace("/*@@KAITUO_JS@@*/", kaituo_js).replace("@@KAITUO_CSS@@", kaituo_css)
+    from boardgames.othello_web import WEB_CSS as othello_css, WEB_JS as othello_js
+    page = page.replace("/*@@OTHELLO_JS@@*/", othello_js).replace("@@OTHELLO_CSS@@", othello_css)
     from boardgames.rail_table_web import WEB_JS as rail_js, WEB_CSS as rail_css
     from games_pkg.tielu import TICKETS as route_tickets
     page = page.replace('/*@@RAIL_JS@@*/', rail_js).replace('@@RAIL_CSS@@', rail_css)
@@ -797,12 +803,15 @@ body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
 }
 @@UX_CHAT_CSS@@
 @@UX_GAME_CSS@@
+@@DISC_CSS@@
+@@CONNECT4_CSS@@
 @@GOMOKU_CSS@@
 @@CARD_TABLE_CSS@@
 @@RAIL_CSS@@
 @@KAITUO_CSS@@
 @@ARCADE_ORCHARD_CSS@@
 @@ARCADE_YACHT_CSS@@
+@@OTHELLO_CSS@@
 @@ARCADE_ATELIER_CSS@@
 @@ARCADE_MATH_CSS@@
 @@ARCADE_NUMBER_CSS@@
@@ -4468,6 +4477,11 @@ function renderGamePanel(){
     SpyWeb.render(main,st);
     return;
   }
+  const discRenderer=GRENDER[gname];
+  if(discRenderer?.discTable && st?.state && (room.status==="playing"||room.status==="ended")){
+    priv.style.display="none";priv.replaceChildren();main.inert=false;
+    discRenderer(main,st.state);return;
+  }
   main.innerHTML="";priv.style.display="none";priv.innerHTML="";
   if(!room)return;
   main.inert=room.status==="ended";
@@ -4521,11 +4535,14 @@ function gLegalTos(fx,fy){
   return out;
 }
 // ---- 各游戏渲染器（s = game_state.state）----
+/*@@DISC_JS@@*/
+/*@@CONNECT4_JS@@*/
 /*@@GOMOKU_ART@@*/
 /*@@CARD_TABLE_JS@@*/
 /*@@SPY_WEB_JS@@*/
 /*@@ARCADE_ORCHARD_JS@@*/
 /*@@ARCADE_YACHT_JS@@*/
+/*@@OTHELLO_JS@@*/
 /*@@ARCADE_ATELIER_JS@@*/
 /*@@ARCADE_MATH_JS@@*/
 /*@@ARCADE_NUMBER_JS@@*/
@@ -4538,49 +4555,8 @@ const GRENDER={
   guess_number(box,s){NumberTable.render(box,s);},
   gomoku_solo: renderGomoku,
   gomoku: renderGomoku,
-  connect4(box,s){
-    const rows=s.board.length,cols=s.board[0].length;
-    const info=document.createElement("div");info.style.cssText="text-align:center;margin-bottom:6px;font-size:13px";
-    info.innerHTML=(s.winner_uid!=null?"🏆 "+esc(gnick(s.winner_uid))+" 获胜"
-      :(s.draw?"平局":"轮到 "+esc(gnick(s.turn_uid))))+"　"+scoreHTML(s.scores||{});
-    box.appendChild(info);
-    const grid=document.createElement("div");
-    grid.style.cssText="display:grid;grid-template-columns:repeat("+cols+",1fr);gap:4px;max-width:420px;margin:0 auto";
-    const legalCols=(s.turn_uid===state.uid)?new Set(gLegal().filter(m=>m&&m.col!=null).map(m=>m.col)):new Set();
-    const landRow={};
-    legalCols.forEach(x=>{for(let y=rows-1;y>=0;y--){if(!s.board[y][x]){landRow[x]=y;break;}}});
-    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
-      const c=document.createElement("div");c.className="gcell";
-      c.style.borderRadius="50%";c.style.justifyContent="center";
-      const v=s.board[y][x];
-      c.style.background=v===1?"#e05555":(v===2?"#4a7de0":"");
-      if(!v)c.textContent="·";
-      if(!v&&landRow[x]===y)c.style.boxShadow=LEGAL_HINT;
-      c.onclick=()=>{if(s.winner_uid!=null||s.draw)return;
-        gameAPI("action",{room_id:state.groom,action:{col:x}})};
-      grid.appendChild(c);}
-    box.appendChild(grid);
-  },
-  othello(box,s){
-    const n=s.board.length;
-    const vals=s.scores?Object.values(s.scores):null;
-    const info=document.createElement("div");info.style.cssText="text-align:center;margin-bottom:6px;font-size:13px";
-    info.innerHTML=(s.winner_uid!=null?"🏆 "+esc(gnick(s.winner_uid))+" 获胜"
-      :(s.passing?"对手无处可落，让过":"轮到 "+esc(gnick(s.turn_uid))))
-      +(vals?"　⚫ "+vals[0]+"　⚪ "+vals[1]:"");
-    box.appendChild(info);
-    const grid=document.createElement("div");
-    grid.style.cssText="display:grid;grid-template-columns:repeat("+n+",36px);gap:2px;max-width:340px;margin:0 auto";
-    const legalPts=(s.turn_uid===state.uid)?new Set(gLegal().filter(m=>m&&m.x!=null&&m.y!=null).map(m=>m.x+","+m.y)):new Set();
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const c=document.createElement("div");c.className="gcell";c.style.borderRadius="4px";
-      const v=s.board[y][x];c.textContent=v===1?"⚫":(v===2?"⚪":"·");
-      if(!v&&legalPts.has(x+","+y))c.style.boxShadow=LEGAL_HINT;
-      if(s.winner_uid==null)
-        c.onclick=()=>gameAPI("action",{room_id:state.groom,action:{x:x,y:y}});
-      grid.appendChild(c);}
-    box.appendChild(grid);
-  },
+  connect4: renderConnect4,
+  othello: renderOthello,
   rps(box,s){
     const hands=GALLERY.rpsHands, room=state.gst.room, uid=state.uid;
     const submitted=s.submitted||[], players=s.players||[];

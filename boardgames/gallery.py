@@ -32,6 +32,7 @@ ART_FILES = frozenset(COVERS.values()) | {
     "gemcity-night-market-1.webp", "gemcity-night-market-2.webp", "gemcity-night-market-3.webp",
     "gemcity-tier1.webp", "gemcity-tier2.webp", "gemcity-tier3.webp",
     "gemcity-patrons.webp", "lovelove-court.webp",
+    "lovelove-desk.webp", "lovelove-campus.webp", "lovelove-exlibris.webp",
     "betrayal-rooms.webp", "betrayal-items.webp",
     "betrayal-night-scenes.webp", "betrayal-ink-chapters.webp", "betrayal-comic-rooms.webp", "betrayal-comic-objects.webp", "betrayal-estate-objects.webp",
     "betrayal-events.webp", "betrayal-omens.webp",

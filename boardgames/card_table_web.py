@@ -1,5 +1,7 @@
 """Gem City and Love Letter presentation; rules and private delivery stay in Hub."""
 
+from boardgames.lovelove_web import LOVE_CSS, LOVE_JS
+
 WEB_JS = r"""
 const CardTableWeb = (() => {
   const inks={o:'#424550',d:'#b6c7d7',r:'#b83d49',e:'#247c5e',s:'#336ab4',g:'#b78025'};
@@ -26,8 +28,6 @@ const CardTableWeb = (() => {
        '翡翠阶梯宫','绿瓦宝石行','翠晶玻璃穹顶','长腿翠宝塔',
        '钴蓝转角行','蓝宝码头楼','深蓝三顶宫','蓝晶叠台塔'],
   };
-  const loveNames={1:'护卫',2:'牧师',3:'男爵',4:'侍女',5:'王子',6:'国王',7:'伯爵夫人',8:'公主'};
-  const loveEffects={1:'猜中目标持牌即可淘汰',2:'查看一名目标的持牌',3:'与目标比较持牌点数',4:'获得侍女保护',5:'令目标弃牌并重新摸牌',6:'与目标交换持牌',7:'与公主同持时必须弃出',8:'弃出公主即刻出局'};
   const sources=new Map();
   function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
   function art(file,index,cols,rows,title){
@@ -409,119 +409,7 @@ const CardTableWeb = (() => {
     }};
     refresh();
   }
-  function role(value,label,interactive){
-    const card=node(interactive?'button':'article','ct-role');if(interactive)card.type='button';
-    card.dataset.value=String(value);const image=art('lovelove-court.webp?v=anime-court-v1',value-1,4,2,loveNames[value]);
-    if(interactive)card.setAttribute('aria-label',label+' · '+value+' '+loveNames[value]);
-    image.appendChild(node('b','ct-role-value',String(value)));
-    card.append(image,node('strong','ct-card-name',loveNames[value]||('牌 '+value)));
-    if(label)card.appendChild(node('span','ct-role-label',label));
-    return card;
-  }
-  function lovelove(box,s){
-    box.appendChild(gTitle('lovelove','情书 · 宫廷密语'));
-    const table=node('div','ct-table ct-love');box.appendChild(table);
-    const live=s.alive||[],me=state.uid,mine=owned('lovelove',s),pv=mine?(state.gpriv||{}):{};
-    const myTurn=canAct('lovelove',s,s.cur)&&live.includes(me);
-    const line=s.winner_uid!=null?'胜者 · '+gnick(s.winner_uid):(s.status==='ended'?'本局结束':'轮到 '+gnick(s.cur));
-    table.appendChild(node('div','ct-turn',line+' · 牌堆剩 '+(s.deck_left||0)));
-    table.appendChild(node('p','ct-members','存活：'+live.map(gnick).join('、')+'　出局：'+((s.dead||[]).map(gnick).join('、')||'无')));
-    const valid=value=>Number.isInteger(value)&&value>=1&&value<=8;
-    const hand=Number(pv.hand),drawn=myTurn?Number(pv.drawn):NaN;
-    if(mine&&valid(hand)){
-      const section=node('section','ct-love-private');table.appendChild(section);
-      section.appendChild(node('h3','ct-section-title',myTurn?'选择要弃出的一张牌':'我的持牌 · 等待回合'));
-      const cards=node('div','ct-love-hand');section.appendChild(cards);
-      const choices=[{value:hand,label:'持牌'}];if(valid(drawn))choices.push({value:drawn,label:'新摸牌'});
-      const forced=choices.length===2&&choices.some(c=>c.value===7)&&choices.some(c=>c.value===8);
-      const controls=node('div','ct-love-controls'),note=node('p','ct-choice-note',myTurn?'先点选一张牌，再选择效果目标':'你的持牌仅自己可见');
-      const targetLabel=node('section','ct-love-targets'),targets=node('select','ct-love-target');
-      const guessLabel=node('section','ct-love-guesses'),guess=node('select','ct-love-guess');
-      targetLabel.appendChild(node('h3','ct-section-title','选择效果目标'));
-      guessLabel.appendChild(node('h3','ct-section-title','猜对方持牌 · 点选角色'));
-      targets.hidden=guess.hidden=true;targets.setAttribute('aria-label','效果目标');guess.setAttribute('aria-label','护卫猜值');
-      const targetGrid=node('div','ct-love-player-grid'),guessGrid=node('div','ct-love-guess-grid');
-      targetLabel.appendChild(targetGrid);guessLabel.appendChild(guessGrid);
-      const submit=node('button','gbtn go ct-love-submit','先选择要弃出的牌');submit.type='button';submit.disabled=true;
-      let selected=null,submitted=false;
-      function option(select,value,text){const o=node('option','',text);o.value=value;select.appendChild(o);}
-      option(guess,'','请选择猜值');for(let value=1;value<=8;value++)option(guess,value,value+' · '+loveNames[value]);
-      targetLabel.appendChild(targets);guessLabel.appendChild(guess);targetLabel.hidden=guessLabel.hidden=true;
-      function readiness(){
-        if(submitted)return {ready:false,label:'正在出牌…'};
-        if(!selected)return {ready:false,label:'先选择要弃出的牌'};
-        if(!canAct('lovelove',s,s.cur)||state.gpriv!==pv)return {ready:false,label:'等待本人回合'};
-        if(forced&&selected.value!==7)return {ready:false,label:'必须弃出伯爵夫人'};
-        const action={op:'discard',play:selected.value};
-        if([1,2,3,5,6].includes(selected.value)){
-          const target=Number(targets.value);
-          if(targets.value===''||!Number.isInteger(target)||!live.includes(target)||(target===me&&selected.value!==5))
-            return {ready:false,label:'先选目标'};
-          action.target=target;
-        }
-        if(selected.value===1){
-          const value=Number(guess.value);
-          if(guess.value===''||!valid(value))return {ready:false,label:'再选猜值'};
-          action.val=value;
-        }
-        return {ready:true,label:'弃出 '+loveNames[selected.value]+' · '+selected.value,action};
-      }
-      function updateReady(){
-        const status=readiness();submit.disabled=!status.ready;submit.textContent=status.label;
-        for(const pick of targetGrid.children){const on=String(pick.dataset.uid)===targets.value;pick.classList.toggle('ct-picked',on);pick.setAttribute('aria-pressed',String(on));}
-        for(const pick of guessGrid.children){const on=String(pick.dataset.value)===guess.value;pick.classList.toggle('ct-picked',on);pick.setAttribute('aria-pressed',String(on));}
-      }
-      targets.oninput=targets.onchange=updateReady;guess.oninput=guess.onchange=updateReady;
-      for(let value=1;value<=8;value++){
-        const pick=role(value,'猜 '+value,true);pick.classList.add('ct-love-guess-card');guessGrid.appendChild(pick);
-        pick.onclick=()=>{if(submitted||!canAct('lovelove',s,s.cur)||state.gpriv!==pv)return;guess.value=String(value);updateReady();};
-      }
-      const buttons=[];
-      choices.forEach((choice,index)=>{
-        const pick=role(choice.value,choice.label,myTurn);buttons.push(pick);cards.appendChild(pick);
-        if(myTurn){pick.setAttribute('aria-pressed','false');pick.disabled=forced&&choice.value!==7;
-          pick.onclick=()=>{
-            if(!canAct('lovelove',s,s.cur)||state.gpriv!==pv||pick.disabled)return;
-            selected=choice;buttons.forEach((button,i)=>{button.classList.toggle('ct-picked',i===index);button.setAttribute('aria-pressed',String(i===index));});
-            note.textContent=loveEffects[choice.value];guess.value='';
-            targets.innerHTML='';option(targets,'','请选择目标');
-            targetGrid.innerHTML='';
-            live.forEach(uid=>{if(choice.value===5||uid!==me){
-              const label=gnick(uid)+(uid===me?'（自己）':'');option(targets,uid,label);
-              const pick=node('button','ct-love-player');pick.type='button';pick.dataset.uid=String(uid);
-              pick.append(node('span','ct-love-seat',String(live.indexOf(uid)+1)),node('strong','',label),node('small','','暗置手牌'));
-              pick.onclick=()=>{if(submitted||!canAct('lovelove',s,s.cur)||state.gpriv!==pv)return;targets.value=String(uid);updateReady();};
-              targetGrid.appendChild(pick);
-            }});
-            targetLabel.hidden=![1,2,3,5,6].includes(choice.value);guessLabel.hidden=choice.value!==1;
-            updateReady();
-          };
-        }
-      });
-      if(forced)note.textContent='与公主同持时，必须弃出伯爵夫人';
-      section.appendChild(note);
-      if(myTurn){controls.append(targetLabel,guessLabel,submit);section.appendChild(controls);}
-      submit.onclick=()=>{
-        const status=readiness();if(!status.ready){updateReady();return;}
-        submitted=true;updateReady();
-        const request=gameAPI('action',{room_id:state.groom,action:status.action});
-        const retry=()=>{if(submit.isConnected){submitted=false;updateReady();}};
-        if(request&&typeof request.then==='function')request.then(result=>{if(result&&result.ok===false)retry();},retry);
-      };
-    }else table.appendChild(node('p','ct-empty',mine?'等待本人私有手牌':'观战中 · 仅展示公开牌'));
-    const peek=pv.peek;
-    if(mine&&s.status==='playing'&&s.winner_uid==null&&peek&&live.includes(peek.target)&&valid(peek.value)){
-      const seen=node('section','ct-love-peek');seen.append(node('h3','ct-section-title','牧师私见 · 仅你可见'),
-        role(peek.value,gnick(peek.target)+' · 当时查看',false));table.appendChild(seen);
-    }
-    const publicSection=node('section','ct-love-public');table.appendChild(publicSection);
-    publicSection.appendChild(node('h3','ct-section-title','公开弃牌'));
-    const discards=Array.isArray(s.discard)?s.discard:[],row=node('div','ct-love-discards');
-    discards.forEach(item=>{const value=Number(item[1]);if(valid(value))row.appendChild(role(value,gnick(item[0]),false));});
-    if(!discards.length&&valid(Number(s.table)))row.appendChild(role(Number(s.table),'桌面牌',false));
-    if(!row.children.length)row.appendChild(node('p','ct-empty','尚无公开弃牌'));
-    publicSection.appendChild(row);
-  }
+""" + LOVE_JS + r"""
   return {cost,development,personal,owned,canAct,gemcity,lovelove};
 })();
 """
@@ -556,30 +444,7 @@ button.ct-face:enabled{cursor:pointer}.ct-affordable{border:2px solid #207965}
 .ct-gem-tools{position:sticky;top:0;z-index:3;background:var(--card,#fffaf0);padding:4px 0 5px;border-bottom:1px solid var(--line,#c9c0ae)}
 .ct-table button.ct-bank-chip{color:var(--txt);font:inherit}.ct-table button.ct-bank-chip:disabled{color:var(--dim)}
 .ct-wallet{font-size:11px;line-height:1.7}.ct-legacy{margin-top:8px}.ct-legacy summary{font-size:12px;cursor:pointer}
-.ct-love-hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:400px;margin:7px auto}
-.ct-table .ct-role,.ct-table button.ct-role,.ct-table button.ct-role:disabled{padding:0;background:#fff9ed;color:#2e3943;border:1px solid #b7a27b;border-radius:9px;overflow:hidden;text-align:center;font:inherit;min-width:0}
-button.ct-role{cursor:pointer}button.ct-role:disabled{opacity:1;cursor:default}.ct-role .ct-art{aspect-ratio:4/5}.ct-role-value{position:absolute;top:5px;left:5px;background:#fff7df;color:#473523;border-radius:50%;width:24px;height:24px;font:bold 17px/24px serif;box-shadow:0 1px 4px #0005}
-.ct-role .ct-card-name{font-size:14px;padding-top:6px}.ct-role-label{display:block;font-size:11px;padding:2px 5px 6px}.ct-table .ct-role.ct-picked{border:3px solid #167565;box-shadow:0 0 0 2px #16756533}
-.ct-picked .ct-role-label{background:#167565;color:#fff}.ct-love-controls{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:8px 0}
-.ct-love-controls label{display:flex;gap:4px;align-items:center;font-size:12px}.ct-love-controls label[hidden]{display:none}
-.ct-love-controls select{max-width:100%;min-height:34px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--txt)}
-.ct-love-submit{min-height:38px}.ct-love-discards{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.ct-love-discards .ct-card-name{font-size:10px}.ct-love-discards .ct-role-label{font-size:9px;overflow-wrap:anywhere}
-.ct-love-discards .ct-role-value{width:18px;height:18px;font-size:13px;line-height:18px;top:3px;left:3px}
-@media(max-width:560px){.ct-album-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ct-market-row{gap:4px}.ct-card-name{font-size:10px;padding-inline:3px}.ct-price{padding-inline:3px;gap:2px;min-height:32px}.ct-price small{font-size:8px}.ct-cost-chip{font-size:9px}.ct-card-head{inset:3px 2px auto}.ct-points,.ct-discount{font-size:9px;padding:2px}.ct-love-discards{grid-template-columns:repeat(4,minmax(0,1fr))}.ct-love-controls{align-items:stretch}.ct-love-submit{width:100%}}
-
-/* Court controls use visible players and role cards; native buttons retain keyboard/touch actions. */
-.ct-love{--court-ink:#533845;--court-rose:#aa506b;background:#fbf4ee;color:var(--court-ink);border:1px solid #d8b9bb;border-radius:12px;padding:12px;box-sizing:border-box}
-.ct-love .ct-turn{color:#7a3852}.ct-love .ct-members{color:#765966}.ct-love .ct-section-title{color:#744252}
-.ct-love-hand{max-width:480px;gap:12px}.ct-love-private>.ct-choice-note{padding:8px 10px;border-left:3px solid #aa506b;background:#f3e2e4;color:#653c4c;border-radius:4px}
-.ct-love .ct-role.ct-picked{border-color:#a44166;box-shadow:0 0 0 2px #a4416633}.ct-love .ct-picked .ct-role-label{background:#a44166}
-.ct-love-controls{display:block}.ct-love-targets,.ct-love-guesses{margin:9px 0}.ct-love-controls section[hidden]{display:none}
-.ct-love-player-grid{display:flex;flex-wrap:wrap;gap:7px}.ct-love button.ct-love-player{min-height:48px;display:grid;grid-template-columns:30px 1fr;gap:1px 7px;align-items:center;padding:6px 11px;border:1px solid #cfb4b9;border-radius:9px;background:#fffaf5;color:#533845;font:inherit;text-align:left;cursor:pointer}
-.ct-love-seat{grid-row:span 2;display:grid;place-items:center;background:#ead8dc;border:1px solid #c496a5;border-radius:50%;width:27px;height:27px;font-weight:700}.ct-love-player small{font-size:10px;color:#856974}
-.ct-love button.ct-love-player.ct-picked{border:2px solid #a44166;background:#f5e2e9}.ct-love-player:focus-visible{outline:3px solid #ad6634;outline-offset:2px}
-.ct-love-guess-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;max-width:700px}.ct-love-guess-grid .ct-card-name{font-size:11px;padding:4px 1px}.ct-love-guess-grid .ct-role-label{display:none}.ct-love-guess-grid .ct-role-value{width:19px;height:19px;font-size:13px;line-height:19px;top:3px;left:3px}
-.ct-love .ct-love-submit{margin-top:6px;background:#91415e;color:#fff;border-color:#91415e;min-height:42px}.ct-love .ct-love-submit:disabled{background:#eadce0;color:#846b76;border-color:#d7c0c7;opacity:1}
-.ct-love-peek{max-width:160px;padding:6px 10px 10px;background:#efe6f7;border:1px solid #c5acd9;border-radius:9px;margin:10px 0}.ct-love-peek .ct-section-title{color:#68477c}
-@media(max-width:560px){.ct-love{padding:9px}.ct-love-guess-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.ct-love-player-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ct-love button.ct-love-player{padding:6px;min-width:0}.ct-love-hand{gap:9px}.ct-love .ct-role .ct-card-name{font-size:13px}.ct-love-guess-grid .ct-card-name{font-size:11px!important}}
+@media(max-width:560px){.ct-album-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ct-market-row{gap:4px}.ct-card-name{font-size:10px;padding-inline:3px}.ct-price{padding-inline:3px;gap:2px;min-height:32px}.ct-price small{font-size:8px}.ct-cost-chip{font-size:9px}.ct-card-head{inset:3px 2px auto}.ct-points,.ct-discount{font-size:9px;padding:2px}}
 
 /* Gem City shares controls across both editions. Each surface has its own materials and card treatment. */
 #gpanel.fish-deck-room .card:has(.ct-gemcity){
@@ -949,4 +814,4 @@ button.ct-role{cursor:pointer}button.ct-role:disabled{opacity:1;cursor:default}.
   .ct-gemcity .ct-market-row{gap:3px}
   .ct-bank-name{font-size:8px}
 }
-"""
+""" + LOVE_CSS

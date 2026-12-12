@@ -36,27 +36,95 @@ def test_chess_expose_king_rejected():
         g.act(1, {"fx": 4, "fy": 7, "tx": 4, "ty": 6})  # 王前进送将被否决
 
 
-def test_chess_en_passant():
+def _move(g, notation):
+    fx, fy = ord(notation[0]) - ord("a"), 8 - int(notation[1])
+    tx, ty = ord(notation[2]) - ord("a"), 8 - int(notation[3])
+    uid = g.players[g.turn]
+    assert {"from": [fx, fy], "to": [tx, ty]} in g.legal_moves(uid)
+    return g.act(uid, dict(fx=fx, fy=fy, tx=tx, ty=ty))
+
+
+@pytest.mark.parametrize("line, rank, target, pawn", [
+    ("e2e4 a7a6 e4e5 d7d5 e5d6", 3, 2, 6),
+    ("a2a3 e7e5 a3a4 e5e4 d2d4 e4d3", 4, 5, 16),
+])
+def test_chess_en_passant(line, rank, target, pawn):
     g = _g("chess", [1, 2])
-    g.act(1, {"fx": 4, "fy": 6, "tx": 4, "ty": 4})   # 白兵两步
-    g.act(2, {"fx": 3, "fy": 1, "tx": 3, "ty": 3})   # 黑兵两步
-    g.ep = (3, 3); g.turn = 0                          # 强制轮到白方
-    g.act(1, {"fx": 4, "fy": 4, "tx": 3, "ty": 3})     # 吃过路兵
+    for step in line.split():
+        messages = _move(g, step)
+    assert g.board[rank][3:5] == [0, 0]
+    assert g.board[target][3] == pawn and g.ep is None
+    assert sum(bool(c) for row in g.board for c in row) == 31
+    assert any("吃子" in m for m in messages)
+
+
+def test_chess_en_passant_expires_after_one_reply():
+    g = _g("chess", [1, 2])
+    for step in "e2e4 a7a6 e4e5 d7d5 h2h3 h7h6".split():
+        _move(g, step)
+    assert {"from": [4, 3], "to": [3, 2]} not in g.legal_moves(1)
+    with pytest.raises(GameRuleError):
+        g.act(1, dict(fx=4, fy=3, tx=3, ty=2))
+
+
+def test_chess_en_passant_only_escape_from_check():
+    g = _g("chess", [1, 2])
+    g.board = [[0] * 8 for _ in range(8)]
+    g.kpos = {0: (4, 4), 1: (2, 2)}  # 白王 e4 周围为己兵，黑王 c6 保护 d5
+    g.board[4][4], g.board[2][2], g.board[1][3] = 1, 11, 16
+    for x, y in [(3, 5), (4, 5), (5, 5), (3, 4), (5, 4), (4, 3), (5, 3)]:
+        g.board[y][x] = 6
+    g.turn = 1
+    _move(g, "d7d5")
+    assert g.ended() is None and g.snapshot()["check"]
+    assert g.legal_moves(1) == [{"from": [4, 3], "to": [3, 2]}]
+    _move(g, "e5d6")
+    assert not g._in_check(0)
+
+
+def test_chess_en_passant_cannot_expose_king_to_rook():
+    g = _g("chess", [1, 2])
+    g.board = [[0] * 8 for _ in range(8)]
+    g.kpos = {0: (7, 3), 1: (7, 0)}
+    g.board[3][7], g.board[0][7] = 1, 11
+    g.board[3][0], g.board[3][4], g.board[1][3] = 13, 6, 16
+    g.turn = 1
+    _move(g, "d7d5")
+    before = [row[:] for row in g.board]
+    assert {"from": [4, 3], "to": [3, 2]} not in g.legal_moves(1)
+    with pytest.raises(GameRuleError):
+        g.act(1, dict(fx=4, fy=3, tx=3, ty=2))
+    assert g.board == before and g.ep == (3, 2) and g.turn == 0
+
+
+@pytest.mark.parametrize("piece", [5, 15])
+def test_chess_double_step_needs_empty_destination(piece):
+    g = _g("chess", [1, 2])
+    g.board[4][4] = piece
+    assert {"from": [4, 6], "to": [4, 4]} not in g.legal_moves(1)
+    with pytest.raises(GameRuleError):
+        g.act(1, dict(fx=4, fy=6, tx=4, ty=4))
+    assert g.board[4][4] == piece and g.turn == 0
+
+
+def test_chess_both_castles_move_rook():
+    g = _g("chess", [1, 2])
+    for step in "d2d4 e7e5 b1c3 g8f6 c1f4 f8e7 d1d2 e8g8 e1c1".split():
+        _move(g, step)
+    assert g.board[7][:5] == [0, 0, 1, 3, 0]
+    assert g.board[0][4:] == [0, 13, 11, 0]
+    assert g.cast == {0: [False, False], 1: [False, False]}
 
 
 def test_chess_checkmate():
     g = _g("chess", [1, 2])
-    # 标准双车楼梯将：黑王 a8，白双车 h8(控第8横线)/h7(控第7横线)
-    g.board = [[0] * 8 for _ in range(8)]
-    g.board[0][7] = 11                       # 黑王 a8
-    g.board[7][7] = 3                        # 白车 h8
-    g.board[7][6] = 3                        # 白车 h7
-    g.kpos = {0: (7, 0), 1: (0, 7)}
-    g.turn = 1                                # 黑先(被将的一侧)
-    assert g._in_check(1)
-    assert g._no_moves(1)
-    g.result = "win"; g.winner = 1
-    assert g.ended()["winner_uid"] == 1
+    for step in "f2f3 e7e5 g2g4 d8h4".split():
+        _move(g, step)
+    assert g._in_check(0) and g._no_moves(0)
+    assert g.ended()["winner_uid"] == 2
+    assert not g.legal_moves(1) and g.snapshot()["turn_uid"] is None
+    with pytest.raises(GameRuleError):
+        g.act(1, dict(fx=0, fy=6, tx=0, ty=5))
 
 
 # ---------------- 围棋 ----------------

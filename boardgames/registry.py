@@ -38,6 +38,8 @@ PACKAGE_MODULES: tuple = (
     "boardgames.kalah",
     "boardgames.gongfang",
     "boardgames.go_web",
+    "boardgames.lingdi",
+    "boardgames.chengzhu",
 )
 
 _REGISTRY: dict = {}

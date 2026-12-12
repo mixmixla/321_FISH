@@ -45,6 +45,9 @@ PACKAGE_MODULES: tuple = (
     "boardgames.ninja",
     "boardgames.rps_web",
     "boardgames.coc",
+    "boardgames.onewolf_web",
+    "boardgames.avalon_web",
+    "boardgames.rummikub_web",
 )
 
 _REGISTRY: dict = {}

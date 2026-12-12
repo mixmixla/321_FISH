@@ -124,8 +124,8 @@ class RummikubGame(BaseGame):
             self.staged[uid].append(ids)
             pts = self._staged_pts(uid)
             if pts < INIT_SUM:
-                msg = (f"{self._tile_str(ids)} 📥 {self._nick(uid)} 出牌暂存"
-                       f"（首任累计 {pts}/{INIT_SUM}）")
+                # Staged tiles and points stay on the owner's private snapshot.
+                msg = f"📥 {self._nick(uid)} 暂存了一组牌"
             else:
                 groups = self.staged[uid]
                 self.staged[uid] = []

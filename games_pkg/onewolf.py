@@ -105,6 +105,8 @@ class OneNightWolfGame(BaseGame):
         if uid in self.acted:
             raise GameRuleError("你已经行动过了")
         role = self.original[uid]
+        # Night actors and choices are visible only via private(uid).
+        msgs = []
         if role == SEER:
             if "look_one" in action:
                 t = action["look_one"]
@@ -112,7 +114,6 @@ class OneNightWolfGame(BaseGame):
                     raise GameRuleError("非法目标")
                 self._seer_view[uid] = (t, self.role[t])
                 self.acted.add(uid)
-                msgs = [f"🔮 {self._nick(uid)} 窥看了 {self._nick(t)}"]
             elif "look_center" in action:
                 try:
                     a, b = (int(x) for x in action["look_center"])
@@ -122,7 +123,6 @@ class OneNightWolfGame(BaseGame):
                     raise GameRuleError("中心索引需 0~2 且不同")
                 self._seer_cen[uid] = (a, b)
                 self.acted.add(uid)
-                msgs = [f"🔮 {self._nick(uid)} 窥看了中心两张"]
             else:
                 raise GameRuleError("预言家需 look_one 或 look_center")
         elif role == ROBBER:
@@ -136,7 +136,6 @@ class OneNightWolfGame(BaseGame):
             self.role[uid], self.role[t] = self.role[t], self.role[uid]
             self._rob_seen[uid] = self.role[uid]   # 偷取后的身份
             self.acted.add(uid)
-            msgs = [f"🗡️ {self._nick(uid)} 与 {self._nick(t)} 交换了身份"]
         else:
             raise GameRuleError("该身份无夜间行动")
         if self.need_act <= self.acted:
@@ -154,7 +153,8 @@ class OneNightWolfGame(BaseGame):
         if t not in self.players:
             raise GameRuleError("无效目标")
         self.votes[uid] = t
-        msgs = [f"🗳️ {self._nick(uid)} 投给 {self._nick(t)}"]
+        # Public snapshot shows who voted, not their selected player.
+        msgs = []
         if len(self.votes) == len(self.players):
             msgs.extend(self._resolve())
         return msgs

@@ -131,13 +131,13 @@ class AvalonGame(BaseGame):
         if self.phase == "teamvote":
             ok = bool(action.get("approve"))
             self.votes[uid] = ok
-            return [f"🗳️ {nk(uid)} {'赞成' if ok else '反对'}这个团队"]
+            return []  # The public snapshot records submission, not choice.
         if self.phase == "quest":
             good = bool(action.get("success"))
             if not good and uid not in self.evil_uids:
                 raise GameRuleError("忠臣不能投失败票")
             self.quest_votes[uid] = good
-            return [f"🃏 {nk(uid)} 任务结果：{'成功' if good else '失败'}"]
+            return []  # Publish only the aggregate result after resolution.
         if self.phase == "final":
             try:
                 t = int(action.get("target"))
@@ -188,7 +188,7 @@ class AvalonGame(BaseGame):
         self.results.append(not fail)
         msgs = []
         if fail:
-            msgs.append(f"💥 任务失败！（{'、'.join(self._nick(u) for u in self.quest_votes if not self.quest_votes[u])} 投了失败）")
+            msgs.append("💥 任务失败！")
         else:
             msgs.append("✅ 任务成功！")
         fails = self.results.count(False)

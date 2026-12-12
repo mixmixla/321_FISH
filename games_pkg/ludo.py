@@ -19,6 +19,7 @@ class LudoGame(BaseGame):
     def __init__(self, players, seed=None):
         super().__init__(players, seed)
         self.start0 = 0
+        self._seats = {uid: i for i, uid in enumerate(self.players)}
         self.turn = 0
         self.miles = {u: [-1] * NS for u in players}   # -1=机棚, >=40=完成
         self.dice = None
@@ -30,7 +31,9 @@ class LudoGame(BaseGame):
 
     # ---- 轨道位置 ----
     def _start(self, i):
-        return (self.start0 + i * (TRACK // 4)) % TRACK
+        # Seating order can shrink after a departure. Runway offsets cannot.
+        seat = self._seats[self.players[i]]
+        return (self.start0 + seat * (TRACK // 4)) % TRACK
 
     def _stall_of(self, idx):
         """玩家下标->其4架机在轨道上所在格(映射吞并判定)，仅对起飞且未完成的机"""
@@ -151,6 +154,24 @@ class LudoGame(BaseGame):
         return f"⏭️ {why} → 轮到 {self._nick(self.players[self.turn])}" \
             if self.turn != 0 else f"⏭️ {why}"
 
+    def player_left(self, uid):
+        if uid not in self.players:
+            return []
+        idx = self.players.index(uid)
+        self.players.pop(idx)
+        self._seats.pop(uid)
+        self.miles.pop(uid)
+        if self.last_move and self.last_move["uid"] == uid:
+            self.last_move = None
+        if self.turn == idx:
+            self.dice = None
+            self.need_roll = True
+        elif self.turn > idx:
+            self.turn -= 1
+        if self.turn >= len(self.players):
+            self.turn = 0
+        return [f"💨 {self._nick(uid)} 离开了对局"]
+
     def snapshot(self):
         def row(u):
             out = []
@@ -164,7 +185,7 @@ class LudoGame(BaseGame):
             return out
         return {
             "game": self.name, "status": "playing",
-            "turn_uid": None if self.winner else self.players[self.turn],
+            "turn_uid": None if self.winner or len(self.players) < self.min_players else self.players[self.turn],
             "positions": {str(u): row(u) for u in self.players},
             "starts": {str(self.players[i]): self._start(i) for i in range(len(self.players))},
             "track": TRACK, "dice": self.dice, "winner_uid": self.winner,

@@ -113,6 +113,8 @@ def _SERVED_PAGE():
     _resico['__fallback'] = resource_icon_svg('', 18)
     page = page.replace('@@UX_RESOURCE_ICONS@@', _js_json_literal(_resico))
     page = page.replace('@@UX_BG_ASSETS@@', _js_json_literal(_bg_assets_subset()))
+    from boardgames.halma_web import WEB_JS as halma_js, WEB_CSS as halma_css
+    page = page.replace("/*@@HALMA_RENDER@@*/", halma_js).replace("@@HALMA_CSS@@", halma_css)
     from boardgames.connect4_web import WEB_CSS as connect4_css, WEB_JS as connect4_js
     page = page.replace("/*@@CONNECT4_JS@@*/", connect4_js).replace("@@CONNECT4_CSS@@", connect4_css)
     from boardgames.disc_table_web import WEB_CSS as disc_css, WEB_JS as disc_js
@@ -140,6 +142,8 @@ def _SERVED_PAGE():
     page = page.replace("/*@@NIMMT_JS@@*/", nimmt_js).replace("@@NIMMT_CSS@@", nimmt_css)
     from boardgames.kaituo_web import WEB_JS as kaituo_js, WEB_CSS as kaituo_css
     page = page.replace("/*@@KAITUO_JS@@*/", kaituo_js).replace("@@KAITUO_CSS@@", kaituo_css)
+    from boardgames.checkers_web import WEB_JS as checkers_js, WEB_CSS as checkers_css
+    page = page.replace("/*@@CHECKERS_RENDER@@*/", checkers_js).replace("@@CHECKERS_CSS@@", checkers_css)
     from boardgames.othello_web import WEB_CSS as othello_css, WEB_JS as othello_js
     page = page.replace("/*@@OTHELLO_JS@@*/", othello_js).replace("@@OTHELLO_CSS@@", othello_css)
     from boardgames.davinci_web import WEB_CSS as davinci_css, WEB_JS as davinci_js
@@ -714,6 +718,7 @@ body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
 .gallery-cover{aspect-ratio:2/1;border-radius:16px 16px 16px 7px;margin:-12px -12px 8px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .gallery-cover img[data-gallery-cover]{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 .gallery-cover img[hidden]{display:none}
+@@HALMA_CSS@@
 #gmain:has(.ttt-table){max-height:calc(90dvh - 106px)}
 #gmain:has(.ttt-table)~#glog{display:none}
 #gmain[inert] .ttt-table + .gsec{display:none!important}
@@ -734,6 +739,7 @@ body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
 [data-game-appearance=anime] #gmain .ttt-cell:enabled:after{content:"✧";background:none;width:auto;height:auto;color:#d3bbee;font-size:24px}
 [data-game-appearance=anime] #gmain .ttt-cell:enabled:hover,[data-game-appearance=anime] #gmain .ttt-cell:focus-visible{outline-color:#fff6a8}
 [data-game-appearance=anime] #gmain .ttt-cell.won{background:radial-gradient(#8f3e85,#c04d85);box-shadow:inset 0 0 0 4px #fff3a2}
+@@CHECKERS_CSS@@
 .gcell{width:36px;height:36px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:17px;border-radius:var(--r1);background:var(--card);transition:transform .1s,box-shadow .1s}
 .gcell:hover{transform:scale(1.06);box-shadow:var(--shadow-sm)}
 .gmap{display:grid;gap:3px;font-size:10px}
@@ -5388,61 +5394,10 @@ const GRENDER={
     table.append(info,grid);box.append(table);
   },
   halma(box,s){
-    const n=s.size||9;const ARMCOL=["#e05555","#3f6fe0","#3ba55d","#e8b93c"];
-    const armOf={};(s.players||[]).forEach(u=>{armOf[u]=parseInt((s.owners&&s.owners[u])||0)});
-    const info=document.createElement("div");info.style.cssText="text-align:center;margin-bottom:6px;font-size:13px";
-    info.innerHTML=(s.winner_uid!=null?"🏆 "+esc(gnick(s.winner_uid))+" 获胜":"轮到 "+esc(gnick(s.turn_uid)));
-    box.appendChild(info);
-    const sel=(state.halmaSel&&state.halmaSel.room===state.groom)?state.halmaSel.sel:null;
-    const legalTos=sel?new Set(gLegalTos(sel[0],sel[1]).map(t=>t[0]+","+t[1])):null;
-    const grid=document.createElement("div");
-    grid.style.cssText="display:grid;grid-template-columns:repeat("+n+",22px);gap:2px;justify-content:center;margin:0 auto";
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const c=document.createElement("div");c.className="gcell";c.style.cssText="padding:0;border-radius:6px;min-height:22px";
-      const v=s.board[y][x],valid=s.valid[y][x];
-      if(v){
-        c.style.background=ARMCOL[armOf[+v]||0];
-        if(sel&&sel[0]===x&&sel[1]===y)c.style.outline="3px solid #222";
-        c.onclick=()=>{if(s.winner_uid!=null)return;
-          if(+v===state.uid)state.halmaSel={room:state.groom,sel:[x,y]};};
-      }else if(valid){
-        c.style.background=sel?"rgba(255,255,255,.5)":"rgba(0,0,0,.12)";
-        if(sel&&legalTos&&legalTos.has(x+","+y))c.style.boxShadow=LEGAL_HINT;
-        if(sel&&s.winner_uid==null){c.style.cursor="pointer";
-          c.onclick=()=>{gameAPI("action",{room_id:state.groom,action:{fx:sel[0],fy:sel[1],tx:x,ty:y}});state.halmaSel=null;};}
-      }else{c.style.background="transparent";}
-      grid.appendChild(c);}
-    box.appendChild(grid);
+    /*@@HALMA_RENDER@@*/
   },
   checkers(box,s){
-    const n=s.board.length;
-    const info=document.createElement("div");info.style.cssText="text-align:center;margin-bottom:6px;font-size:13px";
-    info.innerHTML=(s.winner_uid!=null?"🏆 "+esc(gnick(s.winner_uid))+" 获胜":"轮到 "+esc(gnick(s.turn_uid)));
-    box.appendChild(info);
-    const sel=(state.chkSel&&state.chkSel.room===state.groom)?state.chkSel.sel:null;
-    const legalTos=sel?new Set(gLegalTos(sel[0],sel[1]).map(t=>t[0]+","+t[1])):null;
-    const grid=document.createElement("div");
-    grid.style.cssText="display:grid;grid-template-columns:repeat("+n+",26px);gap:1px;justify-content:center;margin:0 auto";
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const c=document.createElement("div");c.className="gcell";c.style.cssText="padding:0;border-radius:0;min-height:26px;display:flex;align-items:center;justify-content:center";
-      c.style.background=(y+x)%2===1?"#8a5a2b":"#e9ddd0";
-      const v=s.board[y][x];
-      if(v){
-        const me=(v===1||v===3);const color=me?"#222":"#e05555";
-        const d=document.createElement("div");d.style.cssText="width:18px;height:18px;border-radius:50%;background:"+color+";box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)";
-        if(v===3||v===4)d.textContent="♛";
-        c.appendChild(d);
-        if(sel&&sel[0]===x&&sel[1]===y)c.style.outline="3px solid #ffd54f";
-        c.onclick=()=>{if(s.winner_uid!=null)return;
-          if(me&&state.uid===s.players[0])state.chkSel={room:state.groom,sel:[x,y]};
-          else if(!me&&state.uid===s.players[1])state.chkSel={room:state.groom,sel:[x,y]};};
-      }else if(sel&&s.winner_uid==null){
-        if(legalTos&&legalTos.has(x+","+y))c.style.boxShadow=LEGAL_HINT;
-        c.style.cursor="pointer";
-        c.onclick=()=>{gameAPI("action",{room_id:state.groom,action:{fx:sel[0],fy:sel[1],tx:x,ty:y}});state.chkSel=null;};
-      }
-      grid.appendChild(c);}
-    box.appendChild(grid);
+    /*@@CHECKERS_RENDER@@*/
   },
   blokus(box,s){BoardsBlokus.paint(box,s);},
   ludo(box,s){BoardsLudo.paint(box,s);},

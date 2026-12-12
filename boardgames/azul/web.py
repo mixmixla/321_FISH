@@ -62,8 +62,10 @@ azul(box,s){
     const penalties=[-1,-1,-2,-2,-2,-3,-3];
     const floor=penalties.map((p,i)=>"<span class='azpenalty'><i>"+(pieces[i]||"")+"</i>"+p+"</span>").join("");
     return "<article class='azboard"+(mine?" me":"")+"' style='"+bgImg("azul_board")+"'>"
-      +"<div class='azbhead'><span>"+esc(nickOf(u))+"</span>"+(mine?"<small>我</small>":"")
-      +(s.marker_uid===u&&!markerInFloor?firstMarker:"")+"<b><img class='azscorechip' src='"+(BG["azul_chip"]||"")+"' alt=''>"+(score[String(u)]||0)+" 分</b></div>"
+      +"<div class='azbhead'><span class='azname'>"+esc(nickOf(u))+"</span>"+(mine?"<small>我</small>":"")
+      +(s.marker_uid===u&&!markerInFloor?firstMarker:"")
+      +(mine?"<div class='azhand'><span aria-hidden='true' class='azheld'></span></div>":"")
+      +"<b><img class='azscorechip' src='"+(BG["azul_chip"]||"")+"' alt=''>"+(score[String(u)]||0)+" 分</b></div>"
       +"<div class='azbbody'><div><h4>花纹行</h4>"+left+"</div><div><h4>拼花墙</h4>"+wallHtml+"</div></div>"
       +"<div class='azfloor"+(mine?" azdrop":"")+"'"+(mine?" data-azdrop='-1'":"")+"><h4>地板 <small>"+count+"/7</small></h4>"
       +"<div class='azfloors'>"+floor+"</div><span class='azrowhint'></span></div></article>";
@@ -137,11 +139,33 @@ azul(box,s){
   const selected=()=>pending||move.pick;
   const tip=document.createElement("div");tip.className="aztip";
   tip.setAttribute("role","status");tip.setAttribute("aria-live","polite");
-  d.querySelector(".azinfo").after(tip);
+  // The shell owns #glog. Keep its events and its lifetime, only fold it in this room.
+  let view=state.azulView;
+  if(!view||view.room!==key.room||view.uid!==me||view.gameRound!==key.gameRound)
+    state.azulView=view={room:key.room,uid:me,gameRound:key.gameRound,help:false,history:false};
+  const tools=document.createElement("div");tools.className="aztools";
+  tools.innerHTML="<strong class='azturn'></strong>"
+    +"<button type='button' class='azhelp' aria-controls='aztip'>帮助</button>"
+    +"<button type='button' class='azhistory' aria-controls='glog'>历史</button>";
+  tip.id="aztip";tools.appendChild(tip);
+  d.querySelector(".azinfo").after(tools);
+  for(const name of ["help","history"]){
+    const toggle=tools.querySelector(".az"+name);
+    const apply=()=>toggle.setAttribute("aria-expanded",String(view[name]));
+    toggle.onclick=()=>{view[name]=!view[name];apply()};
+    apply();
+  }
+  const hand=d.querySelector(".azhand"),heldTiles=d.querySelector(".azheld");
   const bar=document.createElement("div");bar.className="azactions";
   const cancel=document.createElement("button");cancel.type="button";cancel.className="gbtn";
-  cancel.textContent="取消选择";
-  cancel.onclick=()=>{if(canInput()&&!pending){move.pick=null;move.message="";refresh()}};
+  cancel.textContent="取消";cancel.setAttribute("aria-label","取消选择");
+  let origin=null;
+  cancel.onclick=()=>{
+    if(!canInput()||pending||!move.pick)return;
+    const source=origin||d.querySelector(".azchosen");
+    move.pick=null;move.message="";refresh();
+    source?.focus?.();
+  };
   const sync=document.createElement("button");sync.type="button";sync.className="gbtn";
   sync.textContent="刷新状态";
   const requestSync=()=>{
@@ -151,7 +175,15 @@ azul(box,s){
       move.syncing=false;if(current())move.refresh();
     });
   };
-  sync.onclick=requestSync;bar.append(cancel,sync);tip.after(bar);
+  sync.onclick=requestSync;bar.append(cancel,sync);hand?.appendChild(bar);
+  const revealBoard=()=>{
+    if(!hand||!box.getBoundingClientRect)return;
+    const bounds=box.getBoundingClientRect(),board=hand.closest(".azboard").getBoundingClientRect();
+    const top=Math.max(0,bounds.top)+6,bottom=Math.min(innerHeight,bounds.bottom)-6;
+    // Only scroll the game pane, once. Never pull it back during a drag or a private repaint.
+    if(board.top<top||board.height>bottom-top)box.scrollTop+=Math.floor(board.top-top);
+    else if(board.bottom>bottom)box.scrollTop+=Math.ceil(board.bottom-bottom);
+  };
   const refresh=()=>{
     const pick=selected(),enabled=canInput();
     tip.textContent=move.message||(move.busy?"正在提交这一手…":!active?"轮到 "+nickOf(s.turn_uid)+" 取砖"
@@ -159,6 +191,14 @@ azul(box,s){
         +CC[pick.col]+"色 "+pick.n+" 块。点自己的花纹行或地板完成这一手。"
         +(!pick.pending&&pick.src==="center"&&s.marker_uid==null?"另拿先手标记，占地板 1 格。":"")
       :"轮到你 · 点砖，再点花纹行或地板。");
+    tools.querySelector(".azturn").textContent=!active?"轮到 "+nickOf(s.turn_uid)
+      :move.busy?"正在提交…":pick?"点花纹行或地板":"轮到你 · 点砖";
+    tools.classList.toggle("aznotice",!!move.message);
+    if(heldTiles){
+      const marker=pick&&!pick.pending&&pick.src==="center"&&s.marker_uid==null;
+      heldTiles.innerHTML=pick?(pick.pending?"已取 ":"")+tile(pick.col).repeat(pick.n<=3?pick.n:1)
+        +"<b>×"+pick.n+"</b>"+(marker?"＋"+firstMarker:""):"";
+    }
     cancel.hidden=!move.pick||!!pending;cancel.disabled=!enabled;
     sync.hidden=!move.recover;sync.disabled=!!move.syncing;
     d.querySelectorAll("[data-azsrc]").forEach(t=>{
@@ -175,7 +215,23 @@ azul(box,s){
       const fill=pick&&r>=0?Math.min(pick.n,Math.max(0,r+1-(rowsMe[String(r)]||[]).length)):0;
       const hint=!pick?"":reason?reason:r<0?"全部 "+pick.n+" 块到地板"
         :"入行 "+fill+" · 溢出 "+(pick.n-fill);
-      z.querySelector(".azrowhint").textContent=hint;
+      const slots=z.querySelectorAll(".azslot-e");
+      slots.forEach((slot,i)=>{
+        const preview=ok&&i>=slots.length-fill;
+        slot.classList.toggle("azpreview",preview);
+        slot.setAttribute("aria-hidden","true");
+        slot.innerHTML=preview?tile(pick.col):"";
+      });
+      const label=z.querySelector(".azrowhint");
+      label.textContent=hint;
+      const spill=ok&&r>=0?pick.n-fill:0;
+      if(spill){
+        const badge=document.createElement("span");badge.className="azoverflow";
+        badge.setAttribute("aria-hidden","true");
+        badge.innerHTML="↓"+(r<3?tile(pick.col):"")+spill;
+        label.appendChild(badge);
+      }
+      z.classList.toggle("azspill",spill>0);
       z.setAttribute("aria-label",(r<0?"地板":"第 "+(r+1)+" 行")+(hint?"，"+hint:"，先选颜色"));
     });
   };
@@ -212,7 +268,12 @@ azul(box,s){
     if(t&&!pending){
       const src=t.dataset.azsrc,col=t.dataset.azcol;
       move.pick=move.pick&&move.pick.src===src&&move.pick.col===col?null:{src,col,n:sourceCount(src,col)};
-      move.message="";refresh();return;
+      origin=t;move.message="";refresh();
+      if(move.pick){
+        revealBoard();
+        if(e.detail===0)d.querySelector(".azok")?.focus?.({preventScroll:true});
+      }
+      return;
     }
     const z=e.target.closest("[data-azdrop]");if(z)submit(+z.dataset.azdrop);
   });
@@ -236,8 +297,11 @@ azul(box,s){
   d.addEventListener("pointermove",e=>{
     if(!drag||!canInput())return;
     if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return;
-    e.preventDefault();drag.moved=true;
-    move.pick={src:drag.src,col:drag.col,n:sourceCount(drag.src,drag.col)};refresh();
+    e.preventDefault();
+    if(!drag.moved){
+      drag.moved=true;origin=null;
+      move.pick={src:drag.src,col:drag.col,n:sourceCount(drag.src,drag.col)};refresh();
+    }
     ghost.style.backgroundColor=colCss[drag.col];ghost.style.display="block";
     ghost.style.backgroundImage=BG["azul_tile_"+drag.col]?"url("+BG["azul_tile_"+drag.col]+")":"";
     ghost.style.left=(e.clientX-13)+"px";ghost.style.top=(e.clientY-13)+"px";
@@ -255,6 +319,9 @@ azul(box,s){
   });
   d.addEventListener("pointercancel",endDrag);
   refresh();
+  if(pending&&canInput()&&!move.shownPending){
+    move.shownPending=true;revealBoard();
+  }
 
 },
 });
@@ -265,7 +332,7 @@ WEB_CSS = r"""
 #gmain:has(.azgrid){max-height:calc(94dvh - 132px)}
 .azgrid{--ink:#173856;--gold:#ae854c;--paper:#fcf5e7;--line:#b6a27f;
   display:grid;grid-template-columns:minmax(290px,1fr) minmax(0,2fr);
-  grid-template-areas:"info boards" "tip boards" "actions boards" "left boards" "right boards";
+  grid-template-areas:"info boards" "tip boards" "left boards" "right boards";
   align-items:start;align-content:start;gap:0 14px;padding:14px;color:var(--ink);
   border:1px solid #97784e;border-radius:9px;background:repeating-linear-gradient(2deg,#e6d4b7 0,#ecdcc3 3px,#ebdbc2 8px,#e3d1b5 9px);
   box-shadow:inset 0 0 0 4px #ffffff52;font:14px/1.35 system-ui,sans-serif}
@@ -276,9 +343,24 @@ WEB_CSS = r"""
 .azmural{height:clamp(78px,8vw,102px);background:url(/game-art/azul-harbor.webp) center/cover}
 .azlegend{display:flex;align-items:center;justify-content:space-between;padding:7px 12px;gap:5px}
 .azlegend h3{font:700 22px/1.15 Georgia,serif;letter-spacing:.13em}.azlegend>span{font-size:12px}.azmanga-title{display:none}
-.aztip{grid-area:tip;background:var(--paper);padding:8px 12px;color:var(--ink);font-size:13px;border-inline:1px solid var(--line)}
-.azactions{grid-area:actions;display:flex;background:var(--paper)}
-.azactions button[hidden]{display:none}.azactions button:not([hidden]){margin:0 10px 6px;min-height:36px}
+#gmain:has(.azgrid .azhistory[aria-expanded=false])~#glog{display:none}
+.aztools{grid-area:tip;display:flex;align-items:center;flex-wrap:wrap;padding:0 8px;background:var(--paper);border-inline:1px solid var(--line)}
+.azturn{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}
+.aztools button,.azactions button{min-width:44px;min-height:44px;padding:0 7px;cursor:pointer;font:600 13px system-ui}
+#gpanel .aztools button,#gpanel .azactions button{background:none;border:none;color:inherit;box-shadow:none}
+#gpanel .aztools button:hover,#gpanel .azactions button:hover{text-decoration:underline}
+.aztools button[aria-expanded=true]{text-decoration:underline;text-underline-offset:4px}
+.aztip{flex-basis:100%;padding-bottom:8px;font-size:13px}
+.aztools:not(.aznotice):has(.azhelp[aria-expanded=false]) .aztip,.azdrop.azok:not(.azspill) .azrowhint{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+.azhand,.azheld{display:flex;align-items:center;gap:4px}
+.azheld{font:700 13px system-ui;white-space:nowrap}
+.azheld .aztile{width:27px;height:27px}
+.azhand .azheld b{font:700 14px system-ui}
+.azbhead small,.azhand,.azbhead>b{flex:none}
+.azactions button[hidden]{display:none}
+.azactions button{text-decoration:underline;text-underline-offset:3px}
+.azname{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .azleft{grid-area:left;padding:10px;border-radius:0 0 6px 6px;background-color:#183a52!important;background-size:160px!important;background-repeat:repeat!important;color:#fff3d9;box-shadow:inset 0 0 0 2px #bda374}
 .azfactories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 9px}
 .azfactory{position:relative;display:grid;justify-items:center}
@@ -299,7 +381,7 @@ WEB_CSS = r"""
 .azboards{grid-area:boards;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,322px),1fr));gap:12px;min-width:0}
 .azboard{--cell:clamp(19px,2vw,29px);min-width:0;padding:10px;border-radius:8px;border:1px solid var(--gold)!important;
   background-color:var(--paper)!important;box-shadow:0 3px 6px #47352033}
-.azboard.me{order:-1}.azbhead{display:flex;align-items:center;gap:6px;padding:2px 1px 9px;border-bottom:2px solid var(--ink);font:700 18px/1.2 Georgia,serif}
+.azboard.me{order:-1}.azboard.me .azbhead{min-height:48px;padding-block:1px}.azbhead{display:flex;align-items:center;gap:6px;padding:2px 1px 9px;border-bottom:2px solid var(--ink);font:700 18px/1.2 Georgia,serif}
 .azbhead small{font:600 11px/1.5 system-ui;color:white;background:var(--ink);padding:0 4px;border-radius:2px}
 .azscorechip{width:15px;height:15px;vertical-align:middle;margin-right:3px}.azbhead b{margin-left:auto;white-space:nowrap;font:700 16px/1.3 Georgia,serif}
 .azbbody{display:grid;grid-template-columns:1.09fr 1fr;gap:7px;padding:8px 0}.azbbody h4{margin-bottom:4px}
@@ -311,9 +393,18 @@ WEB_CSS = r"""
 .azdrop{border-radius:3px;touch-action:manipulation}
 .azdrop.azok{outline:1px solid #448265;background:#e7f3d9;cursor:pointer}.azdrop.azsel{outline:3px solid #d57823}
 .azdrop.azbad{background:#d5d9cd}.azrowhint{font:10px/12px system-ui;color:#2d4637;white-space:nowrap}
-.azrow:has(.azrowhint:not(:empty)) .azrowslots{transform:translateY(-4px)}
+.azrow.azbad .azrowslots{transform:translateY(-5px)}
+.azpreview{outline:1px dashed var(--ink);outline-offset:1px}
+.azpreview .aztile{opacity:.58;box-shadow:none}
+.azrow.azspill .azrowhint{font-size:0;left:19px;right:auto;bottom:50%;transform:translateY(50%)}
+.azoverflow{display:inline-flex;align-items:center;gap:2px;font:700 13px/16px system-ui;color:#92361c}
+.azoverflow .aztile{width:16px;height:16px}
+.azspill[data-azdrop="4"] .azrowcap{align-self:flex-start;margin-top:4px}
+.azspill[data-azdrop="4"] .azrowhint{left:0;bottom:1px;transform:none}
+.azspill[data-azdrop="4"] .azoverflow{gap:0;font-size:10px;background:var(--paper)}
+.azdrop.azok:focus-visible{outline:3px solid #ed6828;outline-offset:-3px}
 .azrowhint:empty{display:none}.azrow .azrowhint{position:absolute;bottom:0;right:2px}
-.azfloor{border-top:1px solid var(--line);padding:7px 4px 2px}.azfloor h4{display:flex;gap:5px;align-items:baseline}
+.azfloor{position:relative;border-top:1px solid var(--line);padding:7px 4px 2px}.azfloor h4{display:flex;gap:5px;align-items:baseline}
 .azfloor small{font:11px system-ui;letter-spacing:0}.azfloors{display:flex;gap:5px;margin-top:5px}
 .azpenalty{display:grid;justify-items:center;gap:2px;font:700 11px/1.2 Georgia,serif;color:#804b32}
 .azpenalty i{display:grid;place-items:center;width:var(--cell);height:var(--cell);border-radius:3px}
@@ -343,10 +434,18 @@ WEB_CSS = r"""
 [data-game-appearance=anime] .azbbody h4{display:table;color:#fff6e6;background:#343038;padding:0 7px;transform:skew(-7deg);letter-spacing:.08em}
 [data-game-appearance=anime] .azrowcap{border:1px solid #40383a;background:#fff3db;padding:0 2px;transform:rotate(-6deg)}
 [data-game-appearance=anime] .azfloor{border-top:2px solid #282327;background:radial-gradient(#53493923 .8px,transparent 1px) 0 0/4px 4px}
-[data-game-appearance=anime] .aztip{border-inline:2px solid #282327}
+[data-game-appearance=anime] .aztools{border-inline:2px solid #282327}
+[data-game-appearance=anime] .azheld .aztile{border:1px solid #120f17;box-shadow:2px 2px #e56649;transform:rotate(-5deg)}
+[data-game-appearance=anime] .azheld .aztile:nth-child(even){transform:rotate(5deg)}
+[data-game-appearance=anime] .azpool{border:2px solid #292125;background:#ffe7ca!important;box-shadow:inset 0 0 0 3px #f39875}
+[data-game-appearance=anime] .azpick:after{content:"";position:absolute;inset:1px;border-radius:3px;pointer-events:none;
+  background:linear-gradient(135deg,#fff9 0 9%,transparent 10% 14%,#fffa 15% 17%,transparent 18% 85%,#211a224d 86%)}
 [data-game-appearance=anime] .azcenter{border-color:#53493a55}
 @media(max-width:900px) and (min-width:641px){.azgrid{grid-template-columns:minmax(240px,.8fr) minmax(0,1fr)}}
-@media(max-width:640px){.azgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "tip" "actions" "left" "boards" "right";padding:8px}
+@media(max-width:640px){
+  #gpanel .card:has(.azgrid){padding:8px;max-height:96dvh}
+  #gmain:has(.azgrid){max-height:calc(96dvh - 74px)}
+  .azgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "tip" "left" "boards" "right";padding:8px}
   .azmural{height:70px}.azlegend{padding:5px 9px}.azlegend h3{font-size:19px}
   .azfactories{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.azplate{max-width:84px}
   .azboards{margin-top:9px;gap:9px}.azboard{--cell:clamp(17px,5.7vw,27px)}.azrow,.azwrow{height:44px}

@@ -85,17 +85,113 @@ body[data-game-appearance="anime"] .kl-festival{display:block;position:absolute;
   background:linear-gradient(0deg,#1a203c9e,transparent 35%),url('@kalah-lantern-market@') center 48% /cover}
 body[data-game-appearance="anime"] .kl-status{background:#22253ce8;padding:4px 10px;border-left:3px solid #ffc284}
 body[data-game-appearance="anime"] .kl-help summary{background:#2c2948}
-body[data-game-appearance="anime"] .kl-board{border-color:#2b1e36;border-radius:19px;
-  background:linear-gradient(113deg,#ffc19430,transparent 45%),repeating-linear-gradient(0deg,#ffffff08 0 1px,transparent 1px 6px),#c96168;
-  box-shadow:inset 0 2px #ffcf9f,inset 0 -4px #963749,0 5px 0 #48233a,0 8px 9px #14142999}
-body[data-game-appearance="anime"] .kl-board:before,body[data-game-appearance="anime"] .kl-board:after{
-  background:repeating-linear-gradient(110deg,#f8bd8e 0 8px,transparent 8px 14px);height:3px;box-shadow:none}
-body[data-game-appearance="anime"] .kl-b{--hole-light:#47747e;--hole-dark:#202e4e}
-body[data-game-appearance="anime"] .kl-a{--hole-light:#926078;--hole-dark:#4a2943}
-body[data-game-appearance="anime"] .kl-bean{border-color:#716286;
-  background:radial-gradient(ellipse at 28% 20%,white 0 12%,#dbf6f3 18%,#beabd9 65%,#907da3)}
-body[data-game-appearance="anime"] .kl-count{background:#25213ad9}
-body[data-game-appearance="anime"] .kl-pit .kl-index{color:#ffe6cd;background:#42324d}
+/* Night market: lacquer, folded paper and glass. Keep the buttons and
+   their geometry available to the existing snapshot-based roll. */
+body[data-game-appearance="anime"] .kl-board{
+  border-color:#241a33;border-radius:16px;
+  background:repeating-radial-gradient(circle at 50% 100%,transparent 0 3px,#fac29c17 3px 4px,transparent 4px 6px) 0 0/26px 13px,
+    linear-gradient(145deg,#71364e,#391f41 55%,#642940);
+  box-shadow:inset 0 0 0 2px #b85757,inset 0 0 0 3px #ebac75,inset 0 0 12px 4px #2a172e,
+    0 4px 0 #35162b,0 8px 9px #14142999}
+body[data-game-appearance="anime"] .kl-board:before,
+body[data-game-appearance="anime"] .kl-board:after{
+  background:linear-gradient(#eeb479,#eeb479) center/100% 1px no-repeat,
+    repeating-linear-gradient(120deg,transparent 0 10px,#ffcf8e 10px 13px,transparent 13px 18px);
+  height:4px;box-shadow:none}
+body[data-game-appearance="anime"] .kl-b{
+  --paper:#80c9c6;--fold:#3d8096;--crease:#234e68;--lining:#315270;--edge:#caffed}
+body[data-game-appearance="anime"] .kl-a{
+  --paper:#f0a18b;--fold:#bd5d65;--crease:#783757;--lining:#733958;--edge:#fff0b6}
+body[data-game-appearance="anime"] .kl-well{
+  --cut:10px;
+  clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+  border:0;border-radius:0;outline:none;margin:0;box-shadow:none}
+body[data-game-appearance="anime"] .kl-pit .kl-well{
+  background:linear-gradient(135deg,transparent 13px,var(--edge) 13px 14px,var(--fold) 14px) top left/20px 20px,
+    linear-gradient(315deg,transparent 13px,var(--crease) 13px 14px,var(--paper) 14px) bottom right/20px 20px,
+    conic-gradient(from 45deg,var(--fold) 25%,var(--paper) 25% 50%,var(--fold) 50% 75%,var(--paper) 75%);
+  background-repeat:no-repeat}
+body[data-game-appearance="anime"] .kl-well:before{
+  content:"";position:absolute;inset:5px 7px;clip-path:inherit;
+  background:linear-gradient(160deg,#161c3c,transparent 84%),var(--lining);
+  box-shadow:inset 0 2px 5px #100f2a88}
+body[data-game-appearance="anime"] .kl-pit:enabled .kl-well{
+  --paper:var(--edge);--fold:var(--camp);box-shadow:inset 0 0 0 2px #fffbd7}
+body[data-game-appearance="anime"] .kl-pit .kl-index{
+  left:2px;top:2px;background:#302139;color:var(--edge);border-color:var(--camp)}
+body[data-game-appearance="anime"] .kl-pit:enabled .kl-index{
+  background:var(--edge);color:#26173a;border-color:#44283d;box-shadow:0 0 5px var(--camp)}
+body[data-game-appearance="anime"] .kl-count{
+  color:#fff8df;background:#21182f;box-shadow:0 0 0 1px var(--paper);
+  border-radius:4px;min-width:18px;font-family:system-ui,sans-serif}
+body[data-game-appearance="anime"] .kl-last:after{
+  width:7px;height:7px;background:#fff8ca;box-shadow:0 0 0 1px #392038,0 0 5px #ffca47}
+
+/* The colour ribbon is part of the glass, independent of pit ownership. */
+body[data-game-appearance="anime"] .kl-bean{
+  --glass:#12a4cc;--glint:#84fff1;
+  aspect-ratio:1;border-radius:50%;border:1px solid #161634;
+  background:radial-gradient(circle at 29% 22%,white 0 9%,transparent 15%),
+    radial-gradient(ellipse at 65% 29%,transparent 0 37%,var(--glint) 40% 50%,transparent 54%),
+    radial-gradient(circle at 50% 87%,var(--glint),var(--glass) 42%,#292060 90%);
+  box-shadow:inset 0 0 0 1px #f1ffff99,0 1px 2px #100725aa}
+body[data-game-appearance="anime"] .kl-bean:after{content:none}
+body[data-game-appearance="anime"] .kl-pile .kl-bean:nth-child(4n+2){--glass:#dc457d;--glint:#ffd4da}
+body[data-game-appearance="anime"] .kl-pile .kl-bean:nth-child(4n+3){--glass:#ef863d;--glint:#fff3a0}
+body[data-game-appearance="anime"] .kl-pile .kl-bean:nth-child(4n){--glass:#8364ec;--glint:#e1caff}
+body[data-game-appearance="anime"] .kl-pile{
+  inset:10px 8px 19px;container-type:size;display:flex;flex-wrap:wrap;align-content:center;justify-content:center}
+body[data-game-appearance="anime"] .kl-pile .kl-bean{
+  position:static;translate:none;width:min(17px,32cqw,32cqh)}
+body[data-game-appearance="anime"] .kl-pit .kl-pile:has(:nth-child(10)) .kl-bean{width:min(24cqw,24cqh)}
+body[data-game-appearance="anime"] .kl-pit .kl-pile:has(:nth-child(17)) .kl-bean{width:min(12cqw,16cqh)}
+body[data-game-appearance="anime"] .kl-store .kl-pile:has(:nth-child(10)) .kl-bean{
+  width:min(24cqw,8cqh)}
+
+/* Hanging lantern, brass trim and a separate window for the collected beads. */
+body[data-game-appearance="anime"] .kl-store .kl-well{
+  --cut:6px;background:linear-gradient(45deg,#fcd383 12%,transparent 12% 88%,#fcd383 88%),
+    linear-gradient(-45deg,#fcd383 12%,#963946 12% 88%,#fcd383 88%)}
+body[data-game-appearance="anime"] .kl-store .kl-well:before{
+  inset:3px;background:linear-gradient(115deg,#ffca7026,transparent 40%,#ffbf7b20),#311c39;
+  border:1px solid #fdc886}
+body[data-game-appearance="anime"] .kl-store .kl-index{
+  display:grid;place-items:center;width:26px;height:21px;top:14px;border:1px solid #571b37;
+  border-radius:46%;background:repeating-linear-gradient(#711f4366 0 1px,transparent 1px 3px),
+    radial-gradient(#fff5b1,#ff9e46 50%,#de3447 76%);box-shadow:0 0 9px #ff8c39}
+body[data-game-appearance="anime"] .kl-store .kl-index:before,
+body[data-game-appearance="anime"] .kl-store .kl-index:after{
+  content:"";position:absolute;width:14px;height:10px;top:-10px;
+  background:linear-gradient(#ffce88,#ffce88) center/2px 100% no-repeat,
+    linear-gradient(#ffd179 0 1px,#571b37 1px 3px,#ffb862 3px) bottom/100% 4px no-repeat;
+  background-blend-mode:darken}
+body[data-game-appearance="anime"] .kl-store .kl-index:after{top:auto;bottom:-9px;transform:rotate(180deg);height:9px}
+body[data-game-appearance="anime"] .kl-store .kl-mark{box-shadow:0 0 0 2px #3a203b}
+body[data-game-appearance="anime"] .kl-store .kl-count{color:var(--camp);box-shadow:0 0 0 1px #edac64}
+@media(min-width:541px){
+  body[data-game-appearance="anime"] .kl-board{grid-template-rows:repeat(2,clamp(66px,10dvh,86px))}
+  body[data-game-appearance="anime"] .kl-store .kl-pile{inset:45px 6px 34px}
+  body[data-game-appearance="anime"] .kl-pit .kl-pile:not(:has(:nth-child(5))){
+    max-width:42px;margin-inline:auto}
+  body[data-game-appearance="anime"] .kl-pit .kl-pile:not(:has(:nth-child(5))) .kl-bean{
+    width:min(17px,49cqw,45cqh)}
+}
+@media(max-width:540px){
+  body[data-game-appearance="anime"] .kl-pile{inset:5px 26px 5px 17px}
+  body[data-game-appearance="anime"] .kl-pile:not(:has(:nth-child(10))) .kl-bean{width:min(15px,20cqw,49cqh)}
+  body[data-game-appearance="anime"] .kl-pit .kl-pile:has(:nth-child(10)) .kl-bean{width:min(16cqw,32cqh)}
+  body[data-game-appearance="anime"] .kl-pit .kl-pile:has(:nth-child(17)) .kl-bean{width:min(8cqw,24cqh)}
+  body[data-game-appearance="anime"] .kl-store .kl-pile{inset:3px 49px}
+  body[data-game-appearance="anime"] .kl-pit .kl-pile:has(:nth-child(5)):not(:has(:nth-child(7))){
+    max-width:53px;margin-inline:auto}
+  body[data-game-appearance="anime"] .kl-pit .kl-pile:has(:nth-child(5)):not(:has(:nth-child(7))) .kl-bean{
+    width:min(15px,32cqw,49cqh)}
+  body[data-game-appearance="anime"] .kl-store .kl-index{left:6%;top:50%;height:18px;width:23px}
+  body[data-game-appearance="anime"] .kl-store .kl-pile:has(:nth-child(10)) .kl-bean{width:min(6.2cqw,30cqh)}
+  body[data-game-appearance="anime"] .kl-store .kl-bean{max-width:13px}
+  body[data-game-appearance="anime"] .kl-last:after{right:16%;bottom:2px}
+}
 @media(max-width:540px){
   .kl-table{padding:0 12px 7px}
   .kl-stage{margin:0 -12px;padding:4px 12px}

@@ -93,20 +93,18 @@ class ChessGame(BaseGame):
         if t == P:
             d = -1 if pl == 0 else 1
             sy, ey = (6, 4) if pl == 0 else (1, 3)
-            nx, ny = x, y + d
+            ny = y + d
             if 0 <= ny < N and self.board[ny][x] == 0:
                 moves.append((x, ny))
-                if y == 6 and self.board[5][x] == 0 and pl == 0:
-                    moves.append((x, 4))
-                if y == 1 and self.board[2][x] == 0 and pl == 1:
-                    moves.append((x, 3))
+                if y == sy and self.board[ey][x] == 0:
+                    moves.append((x, ey))
             for dx in (-1, 1):
                 px, py = x + dx, y + d
                 if 0 <= px < N and 0 <= py < N:
                     tgt = self.board[py][px]
                     if tgt and _p(tgt) != pl:
                         moves.append((px, py))
-                    if self.ep and (px, py) == self.ep:
+                    elif not tgt and (px, py) == self.ep and self.board[y][px] == _code(1 - pl, P):
                         moves.append((px, py))
             return moves
         if t == N_:
@@ -134,7 +132,7 @@ class ChessGame(BaseGame):
                         moves.append((nx, ny))
             # 王车易位
             row = 7 if pl == 0 else 0
-            if y == row:
+            if (x, y) == (4, row):
                 if self.cast[pl][0] and self.board[row][5] == 0 and self.board[row][6] == 0 \
                    and self.board[row][7] == R + (10 if pl else 0):
                     if not self._attacked((x, y), 1 - pl) and \
@@ -143,7 +141,7 @@ class ChessGame(BaseGame):
                 if self.cast[pl][1] and self.board[row][3] == 0 and self.board[row][2] == 0 \
                    and self.board[row][1] == 0 and self.board[row][0] == R + (10 if pl else 0):
                     if not self._attacked((x, y), 1 - pl) and \
-                       not self._attacked((4, row), 1 - pl) and not self._attacked((3, row), 1 - pl):
+                       not self._attacked((2, row), 1 - pl) and not self._attacked((3, row), 1 - pl):
                         moves.append((2, row))
             return moves
         return moves
@@ -198,57 +196,37 @@ class ChessGame(BaseGame):
                 c = self.board[y][x]
                 if c and _p(c) == pl:
                     for (mx, my) in self._move_gen(x, y, pl):
-                        sv = self.board[my][mx]
-                        # 模拟走
-                        self.board[my][mx] = self.board[y][x]
-                        self.board[y][x] = 0
-                        if _t(c) == K:
-                            oldk = self.kpos[pl]
-                            self.kpos[pl] = (mx, my)
-                        # castling rook move handled by move_gen only; not simulated here
-                        incheck = self._in_check(pl)
-                        self.board[y][x] = self.board[my][mx]
-                        self.board[my][mx] = sv
-                        if _t(c) == K:
-                            self.kpos[pl] = oldk
-                        if not incheck:
+                        if self._safe_after(x, y, mx, my, pl):
                             return False
         return True
 
-    def _safe_after(self, fx, fy, tx, ty, pl):
-        """单步模拟（含易位车、吃过路兵），返回走后己方王是否安全；结束后完整还原棋盘与王位。"""
+    def _place(self, fx, fy, tx, ty, pl):
+        """试走与正式走子共用棋盘和王位更新。返回被吃子、是否升变、是否易位。"""
         piece = self.board[fy][fx]
-        cap = self.board[ty][tx]
-        cap_ep = 0
-        castle = _t(piece) == K and abs(tx - fx) == 2
-        rook_from = rook_to = None
-        rook = 0
+        captured = self.board[ty][tx]
         if _t(piece) == P and self.ep == (tx, ty):
-            cap_ep = self.board[fy][tx]
+            captured = self.board[fy][tx]
             self.board[fy][tx] = 0
-        self.board[ty][tx] = piece
+        promo = _t(piece) == P and ty in (0, 7)
+        self.board[ty][tx] = _code(pl, Q) if promo else piece
         self.board[fy][fx] = 0
-        oldk = self.kpos[pl]
+        castle = _t(piece) == K and abs(tx - fx) == 2
         if _t(piece) == K:
             self.kpos[pl] = (tx, ty)
         if castle:
-            rook_from = 7 if tx > fx else 0
-            rook_to = 5 if tx > fx else 3
-            rook = self.board[ty][rook_from]
-            self.board[ty][rook_to] = rook
-            self.board[ty][rook_from] = 0
+            src, dst = (7, 5) if tx > fx else (0, 3)
+            self.board[ty][dst], self.board[ty][src] = self.board[ty][src], 0
+        return captured, promo, castle
+
+    def _safe_after(self, fx, fy, tx, ty, pl):
+        board, kings = self.board, self.kpos
+        self.board = [row[:] for row in board]
+        self.kpos = kings.copy()
         try:
-            ok = not self._in_check(pl)
+            self._place(fx, fy, tx, ty, pl)
+            return not self._in_check(pl)
         finally:
-            if castle:
-                self.board[ty][rook_from] = rook
-                self.board[ty][rook_to] = 0
-            self.board[fy][fx] = piece
-            self.board[ty][tx] = cap
-            if cap_ep:
-                self.board[fy][tx] = cap_ep
-            self.kpos[pl] = oldk
-        return ok
+            self.board, self.kpos = board, kings
 
     def legal_moves(self, uid):
         """uid 当前的全部合法着法（与 act 的接受条件一致，含王车易位）。"""
@@ -287,36 +265,9 @@ class ChessGame(BaseGame):
         if (tx, ty) not in self._move_gen(fx, fy, pl):
             raise GameRuleError("该棋子不能这样走")
 
-        # 保存现场：自将校验失败时整体回滚，避免留下半状态
-        before = [row[:] for row in self.board]
-        before_k = dict(self.kpos)
-        before_cast = {k: list(v) for k, v in self.cast.items()}
-        before_ep = self.ep
-
-        enp, promo, castle = False, None, None
-        if _t(cell) == P and self.ep and (tx, ty) == self.ep:
-            enp = True
-        if _t(cell) == K and abs(tx - fx) == 2:
-            castle = tx > fx
-
-        cap_pawn_ep = (self.board[ty][fx] if enp else 0)
-        captured = self.board[ty][tx] or cap_pawn_ep
-        if enp:
-            self.board[ty][fx] = 0
-        self.board[ty][tx] = self.board[fy][fx]
-        self.board[fy][fx] = 0
-        # 升变自动变后
-        if _t(cell) == P and (ty == 0 or ty == 7):
-            self.board[ty][tx] = _code(pl, Q)
-            promo = True
-        if _t(cell) == K:
-            self.kpos[pl] = (tx, ty)
-            if castle:
-                row = ty
-                if tx == 6:
-                    self.board[row][5], self.board[row][7] = self.board[row][7], 0
-                else:
-                    self.board[row][3], self.board[row][0] = self.board[row][0], 0
+        if not self._safe_after(fx, fy, tx, ty, pl):
+            raise GameRuleError("不能把己方王置于被将军")
+        captured, promo, castle = self._place(fx, fy, tx, ty, pl)
         # 更新易位权：王/车移动，或车被吃
         if _t(cell) == K:
             self.cast[pl] = [False, False]
@@ -337,14 +288,6 @@ class ChessGame(BaseGame):
         self.ep = None
         if _t(cell) == P and abs(ty - fy) == 2:
             self.ep = (tx, (fy + ty) // 2)
-
-        # 将军自检：非法则整体回滚（棋子、王位、易位权、吃过路兵格）
-        if self._in_check(pl):
-            self.board = before
-            self.kpos = before_k
-            self.cast = before_cast
-            self.ep = before_ep
-            raise GameRuleError("不能把己方王置于被将军")
 
         # 结果文案
         msgs = [f"♟ {self._nick(uid)} {CN[cell]} ({fx},{fy})→({tx},{ty})"]
@@ -373,7 +316,8 @@ class ChessGame(BaseGame):
 
     def snapshot(self):
         return {
-            "game": self.name, "status": "playing",
+            "game": self.name, "status": "ended" if self.result else "playing",
+            "check": self._in_check(self.turn) and not self.result,
             "board": self.board, "size": N,
             "turn_uid": None if self.winner or self.result == "draw" else self.players[self.turn],
             "players": list(self.players), "winner_uid": self.winner,

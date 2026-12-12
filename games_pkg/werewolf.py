@@ -109,7 +109,7 @@ class WerewolfGame(BaseGame):
             if t not in self.players or t == uid or t not in self.alive:
                 raise GameRuleError("非法查验目标")
             self.seer_view = {"target": t, "role": self.role[t], "name": NAME[self.role[t]]}
-            return [f"🔮 预言家查验了 {nk(t)}"]
+            return []  # The seer result is available only from private(uid).
         if self.phase == "night_wolf":
             t = action.get("target")
             if t not in self.players or t == uid or t not in self.alive:
@@ -117,14 +117,14 @@ class WerewolfGame(BaseGame):
             if self.role[t] == WEREWOLF:
                 raise GameRuleError("狼人不能刀自己的队友")
             self.wolf_kill = t
-            return [f"🐺 狼人决定刀 {nk(t)}"]
+            return []  # Night choices are not room-wide events.
         if self.phase == "night_witch":
             if op == "save":
                 if not self.witch_save_left:
                     raise GameRuleError("解药已用完")
                 self.witch_saved = True
                 self.witch_save_left = False
-                return [f"🧪 女巫用了解药"]
+                return []
             if op == "poison":
                 if not self.witch_poison_left:
                     raise GameRuleError("毒药已用完")
@@ -133,7 +133,7 @@ class WerewolfGame(BaseGame):
                     raise GameRuleError("非法毒杀目标")
                 self.witch_poison = t
                 self.witch_poison_left = False
-                return [f"🧪 女巫使用了毒药"]
+                return []
             raise GameRuleError("女巫需 save 或 poison")
         if self.phase == "shoot":
             t = action.get("target")
@@ -248,7 +248,6 @@ class WerewolfGame(BaseGame):
         if self.wolf_kill is not None:
             if self.witch_saved:
                 self.witch_saved_uid = self.wolf_kill
-                msgs.append(f"🧪 {self._nick(self.wolf_kill)} 被女巫解药救活")
             else:
                 dead.add(self.wolf_kill)
         if self.witch_poison is not None:

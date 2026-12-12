@@ -86,13 +86,15 @@ const SpyWeb = (() => {
     return view;
   }
 
-  function positions(length) {
-    if (length === 1) return [[50, 16]];
-    if (length === 2) return [[13, 48], [87, 48]];
-    if (length === 3) return [[50, 14], [87, 68], [13, 68]];
-    if (length === 4) return [[14, 25], [86, 25], [86, 74], [14, 74]];
-    if (length === 5) return [[50, 13], [86, 32], [84, 74], [16, 74], [14, 32]];
-    return [[16, 21], [84, 21], [88, 47], [84, 74], [16, 74], [12, 47]];
+  // Clockwise pairs, with the case file in its own column even on narrow screens.
+  function placeSeat(seat, index, total) {
+    const left = Math.ceil(total / 2);
+    const onLeft = index === 0 || index > total - left;
+    const count = onLeft ? left : total - left;
+    const row = onLeft ? (index === 0 ? 0 : total - index) : index - 1;
+    const span = 6 / count;
+    seat.style.gridColumn = onLeft ? '1' : '3';
+    seat.style.gridRow = (1 + row * span) + ' / span ' + span;
   }
 
   function tableFor(room, publicFrame, uid, token) {
@@ -117,6 +119,14 @@ const SpyWeb = (() => {
     const paper = element('div', 'spy-paper');
     paper.append(element('h3', '', '等待入席'),
       element('p', '', room.players.length + ' 人入席 · 4 人即可开始'));
+    const seated = element('div', 'spy-roll');
+    room.players.forEach((person, index) => {
+      const place = element('span', 'spy-place');
+      place.append(ornament('spy-place-index', String(index + 1).padStart(2, '0')),
+        element('span', '', gnick(person)));
+      seated.append(place);
+    });
+    paper.append(seated);
     stage.append(paper);
     main.replaceChildren(stage);
   }
@@ -259,7 +269,6 @@ const SpyWeb = (() => {
     }
     const start = table.page * seatsPerPage;
     const displayed = allSeats.slice(start, start + seatsPerPage);
-    const points = positions(displayed.length);
     marker.dataset.seatCount = String(displayed.length);
     const votes = publicFrame.last_ballot?.counts || {};
     const tally = Boolean(publicFrame.last_ballot && (table.tab === 'ballot' || ending));
@@ -283,12 +292,7 @@ const SpyWeb = (() => {
       seat.dataset.uid = player;
       seat.title = seat.getAttribute('aria-label');
       seat.style.setProperty('--spy-seat-color', colors[seatNumber % seatsPerPage]);
-      const x = points[index][0];
-      const mobileX = displayed.length === 6 && x === 16 ? 13.5
-        : displayed.length === 6 && x === 84 ? 86.5 : x;
-      seat.style.setProperty('--spy-seat-x', x + '%');
-      seat.style.setProperty('--spy-seat-mobile-x', mobileX + '%');
-      seat.style.top = points[index][1] + '%';
+      placeSeat(seat, index, displayed.length);
       const portrait = element('span', 'spy-portrait');
       portrait.append(ornament('spy-seat-number', String(seatNumber + 1).padStart(2, '0')));
       if (status === 'reveal' && publicFrame.spy_uid === player) portrait.append(element('b', 'spy-mark', '卧底'));
@@ -416,7 +420,10 @@ const SpyWeb = (() => {
         paint();
         view.rail.querySelector('button')?.focus({preventScroll:true});
       });
-      hand.append(ornament('spy-word-art', table.hidden ? '◇' : '✦'));
+      // All three illustrations share a single sheet. A covered card has no role-specific class.
+      const art = ornament('spy-word-art');
+      art.classList.add(table.hidden ? 'spy-covered' : privateFrame.role === 'spy' ? 'spy-agent' : 'spy-witness');
+      hand.append(art);
       const label = element('span', 'spy-hand-copy');
       label.append(element('small', '', table.hidden ? '词卡已遮住' : privateFrame.role === 'spy' ? '卧底 · 私密词' : '平民 · 私密词'),
         element('strong', '', table.hidden ? '翻开词卡' : privateFrame.word));
@@ -459,47 +466,52 @@ body.hasBgArt #gpanel.spy-room > .card,
   border: 1px solid #795b48; border-radius: 13px; color: #f4e7d0; min-width: 0;
   font: 14px/1.35 "Microsoft YaHei UI", sans-serif;
 }
+/* Each player has a separate cell around the central case file. Long clues
+   scroll inside the file and never cover a voting target. */
 .spy-stage {
-  grid-area: stage; position: relative; height: clamp(480px, 66dvh, 650px);
-  isolation: isolate; min-width: 0; overflow: hidden; border-radius: 9px;
-  background: #271e24;
+  grid-area: stage; position: relative; isolation: isolate; min-width: 0;
+  display:grid; grid-template-columns:23% minmax(0,1fr) 23%; grid-template-rows:repeat(6, minmax(0,1fr));
+  height:clamp(490px,66dvh,650px); align-items:center; border-radius:9px;
+  background:#251812; overflow:hidden;
 }
-/* The illustrated mode uses an original, cel-style night dial instead of portraits. */
-.spy-dial {
-  display:block; position:absolute; inset:7% auto auto 50%; width:min(76%, 535px);
-  aspect-ratio:1; transform:translateX(-50%); z-index:-1; pointer-events:none;
-  border:1px solid #91a5eb75; border-radius:50%;
-  background:
-    radial-gradient(circle at 50% 50%, transparent 0 58%, #7d92df30 58.3% 58.6%, transparent 59%),
-    repeating-conic-gradient(from 0deg, #9cadf17a 0deg 1deg, transparent 1deg 30deg),
-    linear-gradient(155deg, #202649, #141d31 55%, #312743);
-  box-shadow:0 0 0 8px #98aaf119, inset 0 0 48px #8f88e046;
+body[data-game-appearance="plain"] .spy-stage::before {
+  content:""; position:absolute; z-index:-1; top:0; height:100%; aspect-ratio:1; left:50%;
+  transform:translateX(-50%); background:url("/game-art/spy-roundtable.webp") no-repeat center/cover;
+  mask-image:linear-gradient(to right,transparent,#000 10% 90%,transparent);
 }
-.spy-dial::before {
-  content:""; position:absolute; inset:4%; border-radius:50%; border:1px solid #b5c0f348;
-  background:linear-gradient(149deg, #293351, #192139 63%, #322a46);
-}
-.spy-seat-number { display:grid; place-items:center; height:100%; font:800 22px/1 ui-monospace,monospace; }
-.spy-seats, .spy-seat-layer { position: absolute; inset: 0; pointer-events: none; }
+.spy-dial { display:none; }
+.spy-seats, .spy-seat-layer { display:contents; }
 #gpanel .spy-seat {
-  --spy-portrait-size: clamp(68px, 8vw, 100px);
-  position: absolute; left: var(--spy-seat-x); transform: translate(-50%, calc(-.5 * var(--spy-portrait-size) - 12px));
-  width: clamp(84px, 12vw, 122px);
-  display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: auto;
-  padding: 0; background: none; border: 0; box-shadow: none; color: #fff0d7; text-align: center;
-  font: inherit;
+  --spy-portrait-size:clamp(65px,7vw,92px);
+  justify-self:center; position:relative;
+  width:min(94%,132px); min-width:0; display:flex; flex-direction:column; align-items:center;
+  gap:4px; padding:0; background:none; border:0; box-shadow:none; color:#fff0d7;
+  text-align:center; font:inherit; touch-action:manipulation;
 }
 #gpanel .spy-seat:disabled { opacity: 1; }
 #gpanel .spy-seat:enabled { cursor: pointer; }
+/* Turned brass counters and an inset inked index for the public seat number. */
 .spy-portrait {
-  position: relative; width: var(--spy-portrait-size); aspect-ratio: 1; border-radius: 50%;
-  background: #4d3837; border: 3px solid var(--spy-seat-color);
-  box-shadow: 0 0 0 3px #362731, 0 5px 11px #170f15c9;
+  position:relative; width:var(--spy-portrait-size); max-width:96%; aspect-ratio:1;
+  border-radius:50%; display:grid; place-items:center; color:#ffe4a4;
+  background:repeating-conic-gradient(#3a210950 0 1deg,transparent 1deg 6deg),
+    conic-gradient(#f1cc8c,#9a5927,#f2c572,#fff1bd,#9b642e,#e7b869,#f1cc8c);
+  box-shadow:inset 0 0 0 2px #f9dda3,0 3px 0 #74472a,0 6px 10px #100909aa;
 }
-
-.spy-speaking .spy-portrait, .spy-seat:enabled .spy-portrait { box-shadow: 0 0 0 3px #f3d899, 0 5px 19px #d1a1588a; }
-.spy-seat:enabled:hover .spy-portrait, .spy-seat:focus-visible .spy-portrait { border-color: #fff0be; }
-.spy-out .spy-seat-number { opacity:.62; }
+.spy-seat-number {
+  display:grid; place-items:center; width:80%; aspect-ratio:1; border-radius:50%;
+  font:700 calc(var(--spy-portrait-size)*.42)/1 Georgia,serif;
+  background:linear-gradient(135deg,#395758,#0e2729); border:3px double #f3ca84;
+  box-shadow:inset 0 3px 6px #0008; text-shadow:0 2px #0009;
+}
+.spy-speaking .spy-seat-number {background:linear-gradient(135deg,#b9483e,#681c28);}
+.spy-out .spy-portrait { filter:grayscale(1); opacity:.67; }
+.spy-seat:enabled .spy-portrait {outline:3px solid #ffd766;outline-offset:2px}
+.spy-seat:enabled:hover .spy-portrait {outline-color:white;transform:translateY(-2px)}
+.spy-seat:enabled .spy-portrait:not(:has(.spy-mark))::after {
+  content:"投票"; position:absolute; right:-4px; bottom:-4px; color:#431625; background:#ffe588;
+  padding:3px 5px; box-shadow:1px 2px 0 #3c1523; font:800 12px/1.15 sans-serif; border-radius:4px;
+}
 .spy-seat-name {
   display: block; max-width: 100%; padding: 3px 9px; border-radius: 5px;
   background: #2d2023ed; border: 1px solid var(--spy-seat-color); color: #fff0d7;
@@ -519,13 +531,19 @@ body.hasBgArt #gpanel.spy-room > .card,
 }
 .spy-mark-pending { background: #665444; }
 .spy-paper {
-  position: absolute; top: 49%; left: 50%; transform: translate(-50%, -50%);
-  width: clamp(228px, 51%, 385px); box-sizing: border-box; padding: 15px;
-  background: #edddbb; background-image: repeating-linear-gradient(10deg, #7e634008 0 1px, transparent 1px 5px);
+  position:relative; grid-column:2; grid-row:1/-1; justify-self:center;
+  width:min(99%,385px); max-height:94%; overflow:auto; box-sizing:border-box; padding:15px;
+  background:repeating-linear-gradient(#a7783716 0 1px,transparent 1px 23px),linear-gradient(130deg,#fffae6,#f7e6c0);
   color: #32232c; border: 1px solid #bc9561; border-radius: 8px;
-  box-shadow: inset 0 0 0 3px #e2cba2, 0 6px 13px #180f19aa;
+  box-shadow:inset 0 0 0 3px #e2cba2,1px 4px #cab68f,-2px 7px #82603c,0 10px 14px #180f19aa;
 }
-.spy-paper-label { color: #6f4d4c; font-weight: 700; font-size: 12px; }
+.spy-paper-label {
+  color:#743f2a; font-weight:700; font-size:12px; padding-bottom:4px; border-bottom:1px solid #b99e77;
+}
+.spy-paper-label::after {
+  content:""; float:right; width:18px; height:6px; margin-top:5px;
+  border:2px solid #907d60; border-left:0; border-radius:0 6px 6px 0;
+}
 .spy-paper-title { color: #3b2634; font-size: clamp(17px, 2.1vw, 25px); margin: 3px 0 7px; line-height: 1.25; overflow-wrap: anywhere; }
 .spy-paper-detail,.spy-public-reveal,.spy-ballot-result { margin: 5px 0; overflow-wrap: anywhere; }
 .spy-ballot-result { font-size: 12px; font-weight: 700; color: #6e3341; }
@@ -561,13 +579,27 @@ body.hasBgArt #gpanel.spy-room > .card,
   color: #f7e6c8; background: #3c2a37; border: 1px solid #bd9365; border-radius: 9px;
   box-shadow: inset 0 0 0 3px #59413f, 0 7px 18px #160e16a6; cursor: pointer;
 }
+/* Sealed envelope or an open case folder in the non-illustrated room. */
 .spy-word-art {
-  display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 5px;
-  display:grid; place-items:center; color:#d9dbff; font-size:34px;
-  border:1px solid #8e89c0; background:
-  repeating-linear-gradient(135deg,#ccd1ff14 0 1px,transparent 1px 13px),
-  radial-gradient(ellipse at top,#575481,#24263d);
+  display:grid; place-items:center; position:relative; width:100%; aspect-ratio:1.28;
+  border-radius:4px; border:1px solid #ab7b47;
+  background:linear-gradient(153deg,#0000 48%,#81563380 49%,#f1d19b 50%) left/50% 100% no-repeat,
+    linear-gradient(207deg,#0000 48%,#81563380 49%,#e6c590 50%) right/50% 100% no-repeat,
+    linear-gradient(#ffe7be,#dbb077);
+  box-shadow:inset 0 0 0 2px #ffebb64a,0 3px 3px #1b0d09a0;
 }
+.spy-word-art::before {
+  content:"✧"; width:40%; aspect-ratio:1; border-radius:50%; background:radial-gradient(at 32% 27%,#db7260,#851f25 73%);
+  display:grid; place-items:center; font:700 clamp(15px,2.5vw,34px)/1 Georgia,serif;
+  color:#ffd397; text-shadow:1px 1px #6d1019;
+  box-shadow:inset 0 0 0 2px #ba473d,inset 0 0 0 3px #711827,0 2px 3px #683026aa;
+}
+.spy-word-art:not(.spy-covered)::after {
+  content:""; position:absolute; width:75%; height:53%; top:-12%; left:10%; transform:rotate(-7deg);
+  background:repeating-linear-gradient(#ab784645 0 1px,transparent 1px 7px),#fff9d9;
+  border:1px solid #be9462; box-shadow:0 3px 6px #44140a50;
+}
+.spy-word-art:not(.spy-covered)::before { position:relative; z-index:1; transform:translateY(37%) }
 .spy-hand-copy { display: flex; flex-direction: column; gap: 3px; padding: 2px 4px; min-width: 0; }
 .spy-hand-copy small, .spy-hand-hide { font-size: 12px; color: #e5c89f; }
 .spy-hand-copy strong { font-size: 25px; line-height: 1.15; overflow-wrap: anywhere; }
@@ -579,25 +611,38 @@ body.hasBgArt #gpanel.spy-room > .card,
 .spy-reveal-word { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid #b59772; border-radius: 4px; }
 .spy-reveal-word > small, .spy-reveal-word > strong { display: block; overflow-wrap: anywhere; }
 .spy-reveal-word > small { color: #6f4d4c; }
-.spy-waiting { position: relative; display: block; height: 350px; overflow: hidden; }
-.spy-waiting { isolation:isolate; }
+.spy-waiting {
+  position:relative; display:flex; justify-content:center;
+  min-height:300px; padding:25px 10px; isolation:isolate;
+  background:#291c18 url("/game-art/spy-roundtable.webp") no-repeat center/cover;
+}
+.spy-waiting .spy-paper { max-height:none; text-align:center; }
+.spy-waiting h3 { margin:0; }
+.spy-waiting p { margin:6px 0; }
+.spy-roll { display:flex; gap:5px; flex-wrap:wrap; justify-content:center; }
+.spy-place { display:flex; align-items:center; gap:5px; min-width:0; font-weight:bold; }
+.spy-place > span:last-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:9em; }
+.spy-place-index {
+  padding:6px; background:#163639; color:#ffe5a7; border:3px double #e0b679;
+  border-radius:50%; font:700 14px/1 Georgia,serif;
+}
 .spy-syncing { color: #f0d6b1; padding: 16px; }
 #gpanel .spy-board button:focus-visible, #gpanel .spy-input:focus-visible { outline: 3px solid #edb75d; outline-offset: 2px; }
-@media (max-width: 680px) {
+@media (max-width: 780px) {
   body.hasBgArt #gpanel.spy-room > .card,
   #gpanel.spy-room > .card { width: 98vw; padding: 6px; gap: 5px; }
   #gpanel.spy-room #ghead { font-size: 12px; gap: 4px; }
   #gpanel.spy-room #ghead .gbtn { padding: 5px 6px; }
   .spy-board { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "navigation" "rail"; padding: 4px; gap: 5px; }
-  .spy-stage { height: clamp(350px, 101vw, 480px); }
-  #gpanel .spy-seat { --spy-portrait-size: 56px; left: var(--spy-seat-mobile-x); width: 71px; gap: 2px; font-size: 12px; }
+  .spy-stage { height:clamp(370px,103vw,480px); }
+  #gpanel .spy-seat { --spy-portrait-size: 56px; width:min(94%,82px); gap: 2px; font-size: 12px; }
   .spy-portrait { border-width: 2px; }
   .spy-seat-name { padding: 3px 5px; }
-  .spy-seat-status { font-size: 10px; padding: 2px 3px; gap: 2px; }
-  .spy-seat-count { font-size: 9px; }
-  .spy-paper { width: 52%; min-width: 160px; padding: 9px; }
+  .spy-seat-status { font-size:10px; padding:2px 3px; gap:2px; flex-wrap:wrap; justify-content:center; }
+  .spy-seat-count { font-size:10px; }
+  .spy-paper { padding:9px; }
   .spy-paper-title { font-size: 16px; margin-bottom: 4px; }
-  .spy-paper-label, .spy-ballot-result, .spy-quote { font-size: 11px; }
+  .spy-paper-label, .spy-ballot-result, .spy-quote { font-size:12px; }
   .spy-quote { display: block; }
   .spy-quote-name { display: block; }
   .spy-quote-text { display: block; max-height: 46px; }
@@ -606,86 +651,108 @@ body.hasBgArt #gpanel.spy-room > .card,
   #gpanel .spy-seal { flex-basis: 43px; width: 43px; }
   #gpanel .spy-word-card { flex-direction: row; align-items: center; padding: 5px; gap: 9px; }
   .spy-word-art { flex: 0 0 58px; width: 58px; }
-  .spy-hand-copy strong { font-size: 22px; }
-  .spy-waiting { height: 320px; }
+  .spy-hand-copy { flex:1; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+  .spy-hand-copy strong { font-size:22px; grid-column:1; }
+  .spy-hand-hide {
+    grid-column:2; grid-row:1/3; margin-left:4px; padding:7px 8px; border:1px solid currentColor;
+    border-radius:5px; white-space:nowrap; font-weight:700;
+  }
+  .spy-waiting .spy-paper { width:min(88%,385px); }
 }
 @media (max-width: 370px) {
-  #gpanel .spy-seat { --spy-portrait-size: 50px; width: 63px; }
-  .spy-paper { width: 50%; min-width: 140px; }
+  #gpanel .spy-seat { --spy-portrait-size:48px; }
+  .spy-paper { padding:7px; }
+  #gpanel .spy-input { font-size:14px; }
 }
-/* A quiet, non-illustrated companion layout. Both modes use the same controls. */
-body[data-game-appearance="plain"] #gpanel.spy-room { background:#18282480; }
-body[data-game-appearance="plain"] #gpanel.spy-room > .card {
-  background:#f7f9f6; color:#243831; border-color:#bdcfc5; box-shadow:0 14px 48px #0e1d1850;
+/* Midnight mystery club. Portraits follow the public seating order alone. */
+body[data-game-appearance="anime"] #gpanel.spy-room > .card {
+  background:#201c35; border-color:#77749d; color:#f9f3fa;
 }
-body[data-game-appearance="plain"] #gpanel.spy-room #ghead { color:#263c33; }
-body[data-game-appearance="plain"] #gpanel.spy-room #ghead .gbtn,
-body[data-game-appearance="plain"] #gpanel .spy-page-button {
-  background:#edf3ef; border-color:#a7bcb1; color:#233a32;
-}
-body[data-game-appearance="plain"] .spy-board { background:#edf3ef; color:#233a32; border-color:#c0d0c6; }
-body[data-game-appearance="plain"] .spy-stage {
-  display:flex; flex-direction:column; gap:16px; height:auto; min-height:0;
-  padding:16px; background:#e6ede8; overflow:visible;
-}
-body[data-game-appearance="plain"] .spy-dial { display:none; }
-body[data-game-appearance="plain"] .spy-paper {
-  position:relative; inset:auto; transform:none; width:auto; min-width:0;
-  color:#263831; background:#fff; border-color:#c0d0c6; box-shadow:none;
-}
-body[data-game-appearance="plain"] .spy-paper-title,
-body[data-game-appearance="plain"] .spy-paper-label,
-body[data-game-appearance="plain"] .spy-quote-name,
-body[data-game-appearance="plain"] .spy-seat-nav,
-body[data-game-appearance="plain"] .spy-no-word { color:#34564b; }
-body[data-game-appearance="plain"] .spy-seats { position:static; }
-body[data-game-appearance="plain"] .spy-seat-layer {
-  position:static; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;
-}
-body[data-game-appearance="plain"] .spy-seat-layer[data-seat-count="4"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
-body[data-game-appearance="plain"] #gpanel .spy-seat {
-  --spy-portrait-size:36px; position:static; transform:none; width:auto; min-width:0; padding:8px 3px;
-  color:#263831; background:#f9fbf9; border:1px solid #c2d1c8; border-radius:7px;
-}
-body[data-game-appearance="plain"] #gpanel .spy-seat:enabled { border-color:#417569; background:#e3f2eb; }
-body[data-game-appearance="plain"] .spy-portrait { color:#314d43; background:#e2eee7; box-shadow:none; border:1px solid #a5bcaf; }
-body[data-game-appearance="plain"] .spy-seat-number { font-size:15px; }
-body[data-game-appearance="plain"] .spy-seat-name { border:0; background:none; color:#20362e; }
-body[data-game-appearance="plain"] .spy-seat-name small { color:#34564b; }
-body[data-game-appearance="plain"] .spy-seat-status { background:#e6efe9; color:#34564b; }
-body[data-game-appearance="plain"] .spy-speaking .spy-seat-status { background:#316653; color:#fff; }
-body[data-game-appearance="plain"] .spy-quote { border-color:#c0d0c6; }
-body[data-game-appearance="plain"] #gpanel .spy-input { background:#fff; border-color:#a5bcaf; color:#243831; }
-body[data-game-appearance="plain"] #gpanel .spy-seal { background:#316653; color:#fff; border:0; border-radius:7px; box-shadow:none; }
-body[data-game-appearance="plain"] #gpanel .spy-word-card {
-  color:#20362e; background:#fcfdfb; border-color:#a5bcaf; box-shadow:none;
-}
-body[data-game-appearance="plain"] .spy-word-art {
-  aspect-ratio:2; color:#34564b; background:#e1eee7; border-color:#aec6b9; font-size:23px;
-}
-body[data-game-appearance="plain"] .spy-hand-copy small,
-body[data-game-appearance="plain"] .spy-hand-hide { color:#34564b; }
-body[data-game-appearance="plain"] .spy-waiting { height:auto; padding:14px; }
-@media (max-width:680px) {
-  body[data-game-appearance="plain"] .spy-stage { gap:10px; padding:8px; }
-  .spy-dial { inset-block-start:13%; width:82%; }
-}
-/* Illustrated palette: ink blue, lilac and twilight, not the previous gold-and-face collage. */
-body[data-game-appearance="anime"] .spy-stage { background:radial-gradient(ellipse at 53% 40%,#27314d,#141929); }
-body[data-game-appearance="anime"] .spy-board { background:#1c2032; border-color:#626489; }
-body[data-game-appearance="anime"] .spy-portrait { color:#f3edff; background:#313a5e; }
-body[data-game-appearance="anime"] .spy-paper { background:#eceafa; border-color:#aca5cf; box-shadow:0 6px 15px #10122496; }
-body[data-game-appearance="anime"] #gpanel.spy-room > .card { background:#1c1b2b; border-color:#77749d; }
-body[data-game-appearance="anime"] #gpanel.spy-room #ghead { color:#e4e6ff; }
+body[data-game-appearance="anime"] #gpanel.spy-room #ghead { color:#f4efff; }
 body[data-game-appearance="anime"] #gpanel.spy-room #ghead .gbtn,
-body[data-game-appearance="anime"] #gpanel .spy-page-button,
-body[data-game-appearance="anime"] #gpanel .spy-word-card {
-  background:#2b2d48; color:#f1edff; border-color:#8886b9;
+body[data-game-appearance="anime"] #gpanel .spy-page-button {
+  background:#443761; color:#fff4ee; border-color:#9682ad;
 }
-body[data-game-appearance="anime"] #gpanel .spy-word-card { box-shadow:inset 0 0 0 3px #4f4c7150,0 7px 18px #111123a0; }
+body[data-game-appearance="anime"] .spy-board { background:#221e36; border-color:#68608a; }
+body[data-game-appearance="anime"] :is(.spy-stage,.spy-waiting) {
+  background:radial-gradient(#bfcffc38 .7px,transparent 1px) 0 0/5px 5px,
+    linear-gradient(122deg,transparent 43%,#7d60da38 43% 56%,transparent 56%),
+    linear-gradient(154deg,#463862,#1d1c39 48%,#373055);
+}
+body[data-game-appearance="anime"] .spy-dial {
+  display:block; position:absolute; z-index:-1; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min(95%,540px); aspect-ratio:1; border:4px double #a298d6; border-radius:50%;
+  background:repeating-conic-gradient(#c9aff4 0deg 1deg,transparent 1deg 10deg),#52467a;
+  box-shadow:0 0 0 7px #cdb4ff30,0 0 0 12px #12142799; pointer-events:none;
+}
+body[data-game-appearance="anime"] .spy-dial::before {
+  content:""; position:absolute; inset:4%; border-radius:50%; border:1px solid #b5c0f348;
+  background:radial-gradient(circle at 15% 36%,#e9d6f8 0 1px,transparent 2px),
+    radial-gradient(circle at 74% 15%,#e9d6f8 0 1px,transparent 2px),
+    radial-gradient(circle at 34% 86%,#a09fee 0 1px,transparent 2px),
+    radial-gradient(circle at 70% 91%,#ffe297 0 1px,transparent 2px),
+    radial-gradient(ellipse at center,#372d52,#231f3d);
+}
+body[data-game-appearance="anime"] .spy-dial::after {
+  content:""; position:absolute; left:44%; top:11%; width:12%; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle at 68% 32%,transparent 0 43%,#ffda95 45%);
+  filter:drop-shadow(0 0 9px #ffdc9e66);
+}
+body[data-game-appearance="anime"] .spy-waiting { overflow:hidden; }
+body[data-game-appearance="anime"] .spy-place-index {
+  background:#443761; color:#fff8ec; border:1px solid #160d2c; border-radius:4px;
+  box-shadow:2px 2px #f297a5;
+}
+body[data-game-appearance="anime"] .spy-portrait {
+  background:#373057 var(--spy-guest) center/cover; border:2px solid #fff1d8; border-radius:7px;
+  box-shadow:-2px 3px #151024,0 0 0 4px #18122c; transform:rotate(-3deg);
+}
+.spy-seat:nth-child(1) { --spy-guest:url("/game-art/spy-seat-6.webp") }
+.spy-seat:nth-child(2) { --spy-guest:url("/game-art/spy-seat-3.webp") }
+.spy-seat:nth-child(3) { --spy-guest:url("/game-art/spy-seat-4.webp") }
+.spy-seat:nth-child(4) { --spy-guest:url("/game-art/spy-seat-2.webp") }
+.spy-seat:nth-child(5) { --spy-guest:url("/game-art/spy-seat-1.webp") }
+.spy-seat:nth-child(6) { --spy-guest:url("/game-art/spy-seat-5.webp") }
+body[data-game-appearance="anime"] .spy-seat:nth-child(even) .spy-portrait { transform:rotate(3deg) }
+body[data-game-appearance="anime"] .spy-seat-number {
+  position:absolute; top:-6px; left:-6px; width:auto; aspect-ratio:auto; border:1px solid #1a112c;
+  font:900 clamp(11px,1vw,14px)/1 monospace; padding:3px; border-radius:3px;
+  color:#1d1634; background:#f9efe2; box-shadow:1px 1px #211126; text-shadow:none;
+}
+body[data-game-appearance="anime"] .spy-seat-name { background:#231f3b; color:#ffffff; z-index:1; }
+body[data-game-appearance="anime"] .spy-speaking .spy-portrait {
+  border-color:#ffe590; box-shadow:0 0 0 4px #ed9c46,0 0 24px #facf7488;
+}
+body[data-game-appearance="anime"] .spy-paper {
+  background:radial-gradient(#6940d416 .7px,transparent 1px) 0 0/4px 4px,#fff8ec;
+  border:2px solid #190f2b; border-radius:5px; box-shadow:3px 4px #f297a5,5px 6px #170d2c;
+}
+body[data-game-appearance="anime"] .spy-paper-label {
+  color:#fffdf1; background:#473866; border:0; padding:4px 7px; transform:skew(-6deg); margin-bottom:6px;
+}
+body[data-game-appearance="anime"] .spy-paper-label::after {
+  border:none; border-radius:0; width:30px; height:9px; margin-top:3px;
+  background:repeating-linear-gradient(120deg,#ffbe81 0 4px,transparent 4px 7px);
+}
+body[data-game-appearance="anime"] #gpanel .spy-input { background:#fff; border-color:#8676a3; }
+body[data-game-appearance="anime"] #gpanel .spy-seal {
+  background:#ffcd77; color:#1c1436; border:2px solid #211633; border-radius:6px 11px 6px 11px; box-shadow:2px 2px #251338;
+}
+body[data-game-appearance="anime"] #gpanel .spy-seal:disabled { background:#c1b9c8; }
+body[data-game-appearance="anime"] #gpanel .spy-word-card {
+  background:linear-gradient(115deg,#3e3558,#24243e); color:#fff1e6; border-color:#aea2d0;
+  box-shadow:inset 0 0 0 3px #4f4c7150,0 7px 18px #111123a0;
+}
+body[data-game-appearance="anime"] .spy-word-art {
+  background:#373150 url("/game-art/spy-word-cards.webp") no-repeat 50% 50% / 300% 100%;
+  aspect-ratio:4/5; border-color:#d7c29d;
+}
+body[data-game-appearance="anime"] .spy-word-art.spy-agent { background-position:0 50%; }
+body[data-game-appearance="anime"] .spy-word-art.spy-covered { background-position:100% 50%; }
+body[data-game-appearance="anime"] .spy-word-art::before,
+body[data-game-appearance="anime"] .spy-word-art::after { display:none; }
 body[data-game-appearance="anime"] .spy-hand-copy small,
-body[data-game-appearance="anime"] .spy-hand-hide { color:#ccc9ec; }
-body[data-game-appearance="anime"] .spy-seat-name { background:#242942; color:#f4f1ff; }
-body[data-game-appearance="anime"] #gpanel .spy-input { background:#f8f6ff; border-color:#a5a0c4; }
-body[data-game-appearance="anime"] #gpanel .spy-seal { background:#535683; border-color:#8e9ac8; color:#fff; }
+body[data-game-appearance="anime"] .spy-hand-hide,
+body[data-game-appearance="anime"] .spy-seat-nav,
+body[data-game-appearance="anime"] .spy-no-word { color:#e3d7fa; }
 """

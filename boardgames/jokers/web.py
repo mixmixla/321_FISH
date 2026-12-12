@@ -24,6 +24,9 @@ const JokerTableWeb=(()=>{
     b.disabled=disabled;b.onclick=action;return b;
   }
   const icons={
+    check:'<path d="M11 22L19 30L33 14" fill="none" stroke="white" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>',
+    undo:'<path d="M18 11L10 19L18 27M11 19H26C36 19 36 33 26 33H23" fill="none" stroke="white" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    drop:'<path d="M22 10V27M13 20L22 29L31 20M11 35H33" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
     deck:'<path d="M8 11L27 5L34 31L15 37Z" fill="#feefbb"/><rect x="18" y="10" width="21" height="29" rx="3" fill="#b04746" stroke="#fff8d6" stroke-width="2"/><path d="M24 22L29 27L34 22M29 16V27" fill="none" stroke="#fff6ce" stroke-width="3"/>',
     chip:'<circle cx="22" cy="22" r="20" fill="#8c3433" stroke="#ffefbb" stroke-width="2"/><circle cx="22" cy="22" r="17" stroke="#fff7e5" stroke-width="5" stroke-dasharray="7 6.35" fill="none"/><circle cx="22" cy="22" r="12" fill="#fff2ca"/><path d="M19 14L30 22L19 30Z" fill="#8c3433"/>',
     gem:'<path d="M2 15L12 4H32L42 15L22 40Z" fill="#54e5eb" stroke="#fff7ef" stroke-width="2"/><path d="M2 15H42L22 40ZM12 4L22 15L32 4L36 15H8Z" fill="#9971f9"/><path d="M18 11L31 19L18 29Z" fill="white" transform="translate(0 2)"/>',
@@ -39,7 +42,55 @@ const JokerTableWeb=(()=>{
     const e=node('span','jt-icon');e.setAttribute('aria-hidden','true');
     e.innerHTML='<svg viewBox="0 0 44 44" focusable="false">'+icons[key]+'</svg>';return e;
   }
-  function poker(card,action,selected,verb){
+  // The enamel centre of each charm is the suit itself. Keep ranks and corner pips in type.
+  const crests={
+    // A midnight spade nested in a crescent.
+    s:`<path d="M27 8C-6 32 20 94 70 68Q86 59 87 39C74 68 28 65 24 30Q23 18 27 8Z" fill="#e9a844" stroke="#86508d" stroke-width="2"/>
+       <path d="M24 13C3 42 30 80 67 67Q76 64 81 56C56 79 11 50 24 13Z" fill="#ffe9a4"/>
+       <path d="M50 5L54 14C61 23 76 30 76 43C76 54 63 62 54 54L60 65H40L46 54C37 62 24 54 24 43C24 30 39 23 46 14Z" fill="#222950" stroke="#9156a0" stroke-width="5"/>
+       <path d="M50 5L54 14C61 23 76 30 76 43C76 54 63 62 54 54L60 65H40L46 54C37 62 24 54 24 43C24 30 39 23 46 14Z" fill="#202550" stroke="#fff0bd" stroke-width="2.6"/>
+       <path d="M50 13Q47 21 34 32Q27 39 29 45L51 33Z" fill="#6681e2"/>
+       <path d="M50 14V33L69 47Q75 37 60 26Z" fill="#454a9f"/>
+       <path d="M42 23L36 32L28 34L34 35L35 41L39 34L46 32L40 31Z" fill="#e2fbff"/>
+       <path d="M79 7L82 16L90 19L82 22L79 31L76 22L68 19L76 16Z" fill="#ffda70" stroke="#9860a9" stroke-width="1.6"/>
+       <circle cx="90" cy="32" r="2.5" fill="#878eea"/>`,
+    // Ribbon tails and little white wings on a heart locket.
+    h:`<path d="M49 44L28 34L19 68L32 64L37 76L50 57L63 76L68 64L81 68L72 34Z" fill="#e46493" stroke="#9e3460" stroke-width="2"/>
+       <path d="M43 45L25 62L34 59L37 68ZM57 45L75 62L66 59L63 68Z" fill="#ffcada"/>
+       <path d="M39 34Q19 31 4 16Q3 32 14 37L9 38Q13 48 24 48L21 51Q30 57 40 48M61 34Q81 31 96 16Q97 32 86 37L91 38Q87 48 76 48L79 51Q70 57 60 48" fill="#fffef6" stroke="#b268a8" stroke-width="2.4"/>
+       <path d="M11 29L33 39L24 40L15 37ZM89 29L67 39L76 40L85 37Z" fill="#efb4db"/>
+       <path d="M50 65C41 53 23 45 23 30C23 15 41 9 50 22C59 9 77 15 77 30C77 45 59 53 50 65Z" fill="#ab1649" stroke="#a04767" stroke-width="5"/>
+       <path d="M50 65C41 53 23 45 23 30C23 15 41 9 50 22C59 9 77 15 77 30C77 45 59 53 50 65Z" fill="#bd1745" stroke="#ffe099" stroke-width="3"/>
+       <path d="M28 34C24 18 43 13 50 29Q60 15 69 24Q47 25 37 42Z" fill="#ff668c"/>
+       <path d="M52 55Q66 38 71 31Q70 43 52 55Z" fill="#81154f"/>
+       <ellipse cx="36" cy="25" rx="5" ry="2.8" transform="rotate(-32 36 25)" fill="#fff6eb"/>
+       <path d="M50 1L56 9L50 16L44 9Z" fill="#ffce6f" stroke="#b66769" stroke-width="1.5"/>`,
+    // A faceted garnet and two floating crystal shards.
+    d:`<path d="M15 22L27 41L15 60L4 41ZM85 22L73 41L85 60L96 41Z" fill="#ffaf46" stroke="#a5485c" stroke-width="2"/>
+       <path d="M15 25V41H7ZM85 25V41H93Z" fill="#fff8d7"/>
+       <path d="M15 56V41H24ZM85 56V41H76Z" fill="#ed6459"/>
+       <path d="M50 2L83 41L50 80L17 41Z" fill="#f8bb65" stroke="#993b54" stroke-width="2.4"/>
+       <path d="M50 7L77 41L50 75L23 41Z" fill="#c22438" stroke="#fff9d3" stroke-width="2.5"/>
+       <path d="M50 11L36 41H26ZM50 71L64 41H74Z" fill="#ff744c"/>
+       <path d="M50 11L64 41H74ZM50 71L36 41H26Z" fill="#94163b"/>
+       <path d="M50 11L36 41L50 31L64 41Z" fill="#f84346"/>
+       <path d="M50 70L36 41L50 51L64 41Z" fill="#a71938"/>
+       <path d="M37 23L39 30L46 32L39 34L37 41L35 34L28 32L35 30Z" fill="#fffbd4"/>`,
+    // A clover brooch resting in a pair of curled leaves.
+    c:`<path d="M46 65C20 73 9 59 7 43L18 47Q8 37 11 20Q29 20 37 44L50 57L63 44Q71 20 89 20Q92 37 82 47L93 43C91 59 80 73 54 65Z" fill="#41b59e" stroke="#346983" stroke-width="2.3"/>
+       <path d="M14 23L30 53L11 47Q16 58 34 61L36 46ZM86 23L70 53L89 47Q84 58 66 61L64 46Z" fill="#b7f9ba"/>
+       <path d="M50 3C36 3 31 18 37 27C21 24 13 45 25 55Q34 63 46 55L38 69H62L54 55Q66 63 75 55C87 45 79 24 63 27C69 18 64 3 50 3Z" fill="#164447" stroke="#347b74" stroke-width="5"/>
+       <path d="M50 3C36 3 31 18 37 27C21 24 13 45 25 55Q34 63 46 55L38 69H62L54 55Q66 63 75 55C87 45 79 24 63 27C69 18 64 3 50 3Z" fill="#123748" stroke="#ffe6a0" stroke-width="2.8"/>
+       <path d="M40 23C34 7 57 1 60 16Q47 14 40 23ZM24 45Q24 29 40 32ZM55 39Q66 23 75 40Z" fill="#278a87"/>
+       <path d="M42 16Q43 11 49 10M28 39L32 36" fill="none" stroke="#effff2" stroke-width="3" stroke-linecap="round"/>
+       <path d="M50 66L56 73L50 80L44 73Z" fill="#ffcf67" stroke="#38706a" stroke-width="1.8"/>`
+  };
+  function crest(suit){
+    const e=node('span','jt-crest');e.setAttribute('aria-hidden','true');
+    e.innerHTML='<svg viewBox="0 0 100 82" stroke-linejoin="round" focusable="false">'+crests[suit]+'</svg>';
+    return e;
+  }
+  function poker(card,action,selected,verb,anime,mark){
     const rank=card.c==='T'?'10':card.c,suit=suits[card.s]||'?';
     const badges=[{foil:'箔饰',holo:'全息',poly:'多彩'}[card.edt],{bonus:'宝珠',mult:'曙光',face:'节庆',glass:'琉璃',steel:'钢印',stone:'磐石'}[card.enh],{red:'赤印',gold:'金印',purple:'紫印'}[card.seal]].filter(Boolean);
     const label=[{h:'红桃',d:'方块',c:'梅花',s:'黑桃'}[card.s]+' '+rank,...badges,verb].filter(Boolean).join('，');
@@ -48,7 +99,9 @@ const JokerTableWeb=(()=>{
     if(selected)e.className+=' is-selected';
     e.dataset.cid=String(card.id);e.dataset.rank=String(card.c);e.dataset.suit=String(card.s);
     e.style.setProperty('--suit',card.s==='h'||card.s==='d'?'#ae293a':'#173538');
-    e.append(node('b','jt-rank',rank),node('span','jt-suit',suit),icon('wings'),node('strong','jt-pip',suit));
+    e.append(node('b','jt-rank',rank),node('span','jt-suit',suit),
+      anime&&crests[card.s]?crest(card.s):node('strong','jt-pip',suit));
+    if(action&&mark)e.append(icon(mark));
     if(badges.length)e.append(node('small','jt-card-badges',badges.join(' ')));
     return e;
   }
@@ -170,7 +223,7 @@ const JokerTableWeb=(()=>{
       for(let i=0;i<5;i++){
         const card=shown[i];
         stage.append(card?poker(card,selected.length&&myTurn()&&!item?()=>send({op:'unselect',cid:card.id}):null,
-          !!selected.length,selected.length?'撤回':'' ):node('span','jt-empty-card','✦'));
+          !!selected.length,selected.length?'撤回':'',anime,'undo'):node('span','jt-empty-card','✦'));
       }
       if(last&&!selected.length&&last.effects?.length)arena.append(node('small','jt-result',last.effects.join(' · ')));
       if(!hand.length){
@@ -178,14 +231,15 @@ const JokerTableWeb=(()=>{
           !member?'观战 · 仅显示公开结算牌':pv.hand?'手牌已用完':'等待发牌'));
         return;
       }
-      const own=node('section','jt-own-hand'),cards=node('div','jt-hand');
+      const own=node('section','jt-own-hand'),cards=node('div','jt-hand'+(move.discard?' is-discarding':''));
       own.append(cards);root.append(own);
       for(const card of hand){
         const on=sel.includes(card.id),boss=s.boss;
         const banned=boss&&(boss.kind==='suit_ban'&&boss.suit===card.s||boss.kind==='face_ban'&&'JQK'.includes(card.c));
         const op=item?'use':on?'unselect':move.discard?'discard':'select';
         const verb=item?'使用'+item.name:on?'已入台，撤回':move.discard?'弃掉并补抽':banned?'禁止出战':'选入出战区';
-        const c=poker(card,myTurn()?()=>send(item?{op,slot:move.item,cid:card.id}:{op,cid:card.id}):null,on,verb);
+        const c=poker(card,myTurn()?()=>send(item?{op,slot:move.item,cid:card.id}:{op,cid:card.id}):null,
+          on,verb,anime,on?'check':move.discard?'drop':'');
         if(c.tagName==='BUTTON')c.disabled=item?(!needsCard||on):move.discard?on:!on&&(!!banned||sel.length>=5);
         if(banned&&!item&&!move.discard)c.className+=' jt-banned';
         cards.append(c);
@@ -339,23 +393,37 @@ WEB_CSS = r"""
 .jt-empty-card,.jt-table .jt-poker{position:relative;display:grid;place-items:center;aspect-ratio:.74;width:100%;min-width:0;
  border:1px dashed #eddbb65c;border-radius:8px;color:#f6dc9e61;font-size:20px}
 .jt-anime .jt-empty-card{border-radius:16px 5px;border-color:#e8cbff6b;color:#e6d2ff78}
-.jt-table .jt-poker,#gmain .jt-table button.jt-poker{display:block;container-type:inline-size;border:1px solid #e4cc98;
- background:linear-gradient(125deg,#fffdf3,#fff3d9);color:var(--suit);font:700 16px/1 Georgia,serif;border-radius:8px;box-shadow:0 3px 1px #02151488}
+.jt-table .jt-poker,#gmain .jt-table button.jt-poker{display:block;container-type:inline-size;border:1px solid #fcdf9f;
+ background:linear-gradient(125deg,#fffef5,#fff9ea 48%,#ffefcf);
+ color:var(--suit);font:700 16px/1 Georgia,serif;border-radius:8px;
+ box-shadow:inset 0 0 0 2px #fffdf2,inset 0 0 0 3px #d2b27570,0 2px #b8a17b,0 4px 3px #02151488}
 .jt-rank,.jt-suit,.jt-pip{position:absolute}
 .jt-rank{left:8%;top:6%;font-size:32cqw}.jt-suit{right:8%;top:7%;font-size:28cqw}
-.jt-pip{left:50%;top:60%;transform:translate(-50%,-50%);font-size:65cqw}
+.jt-pip{left:50%;top:60%;transform:translate(-50%,-50%);font-size:65cqw;text-shadow:0 1px #fff}
 .jt-card-badges{position:absolute;bottom:1px;left:0;width:100%;text-align:center;border-radius:4px;
  color:#fff9cc;background:#533756;font:700 clamp(9px,14cqw,12px)/1.1 system-ui}
-.jt-poker>.jt-icon{display:none}
-.jt-anime .jt-poker,#gmain .jt-anime button.jt-poker{border:2px solid #edbaf7;border-radius:15px 5px;
- background:linear-gradient(155deg,#fff 23%,#ffecf9 45%,#c1eeff 95%);box-shadow:0 3px #724295,inset 0 0 0 2px white}
-.jt-anime .jt-poker:before{content:'';position:absolute;left:25%;width:50%;aspect-ratio:1;top:60%;
- transform:translateY(-50%) rotate(45deg);background:#fffaf2;box-shadow:0 0 0 2px #9c68be,0 0 0 4px #fdd7f6;border-radius:22%}
-.jt-anime .jt-poker>.jt-icon,.jt-anime .jt-poker>.jt-icon svg{display:block;width:100%}
-.jt-anime .jt-poker>.jt-icon{position:absolute;left:0;top:60%;transform:translateY(-50%)}
-.jt-anime .jt-pip{font-size:48cqw}
+.jt-anime .jt-poker[data-suit=h]{--glaze:#ffbfdb}
+.jt-anime .jt-poker[data-suit=d]{--glaze:#ffcf9d}
+.jt-anime .jt-poker[data-suit=s]{--glaze:#b4c7ff}
+.jt-anime .jt-poker[data-suit=c]{--glaze:#9eead8}
+.jt-anime .jt-poker,#gmain .jt-anime button.jt-poker{border:2px solid var(--glaze,#edbaf7);border-radius:15px 5px;
+ background:linear-gradient(132deg,#fff6 42%,#fff0 43% 67%,#fffa 68%,#fff0 73%),
+ linear-gradient(164deg,#fff 25%,var(--glaze,#edf0ff) 95%);
+ box-shadow:0 3px #784895,inset 0 0 0 2px #fff}
+.jt-crest{position:absolute;inset:29% 1% 4%;pointer-events:none}
+.jt-crest svg{display:block;width:100%;height:100%}
+.jt-poker:has(.jt-card-badges) .jt-crest{bottom:24%}
+.jt-poker:has(.jt-card-badges) .jt-pip{top:53%;font-size:54cqw}
 .jt-hand{grid-template-columns:repeat(8,minmax(0,1fr));max-width:864px;margin:13px auto}
-#gmain .jt-table .jt-hand .jt-poker.is-selected{transform:translateY(-5px);box-shadow:0 0 0 3px var(--pop),0 5px 0 #0f182f}
+#gmain .jt-table .jt-hand .jt-poker.is-selected{transform:translateY(-4px);box-shadow:0 0 0 1px var(--well),0 0 0 3px var(--pop),0 5px 0 #0f182f}
+.jt-poker>.jt-icon{position:absolute;top:8%;left:44.5%;width:23%;border-radius:50%;background:#0f6255}
+.jt-poker>.jt-icon svg{width:100%}
+.jt-stage .jt-poker>.jt-icon{background:var(--felt)}
+.jt-hand.is-discarding .jt-poker:not(.is-selected)>.jt-icon{background:#a32a40}
+@media(hover:hover){
+ #gmain .jt-table button.jt-poker:not(:disabled):hover{outline:2px solid var(--pop);outline-offset:1px}
+ #gmain .jt-table .jt-hand.is-discarding button.jt-poker:not(:disabled):hover{outline-color:#ff877a}
+}
 #gmain .jt-table .jt-banned{text-decoration:line-through;opacity:.52}
 .jt-tools{justify-content:center}
 #gmain .jt-table .jt-tools button,#gmain .jt-table .jt-order button,#gmain .jt-table .jt-inspector button{

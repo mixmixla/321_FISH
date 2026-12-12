@@ -10,8 +10,30 @@ azul(box,s){
   const score=s.score||{},rowsAll=s.rows||{},wallAll=s.wall||{},floorAll=s.floor||{};
   const floorTilesAll=s.floor_tiles||{};
   const nickOf=u=>gnick(u);
-  const tile=c=>BG["azul_tile_"+c]
-    ?"<img class='aztile' draggable='false' alt='"+MOTIFS[c]+"' src='"+BG["azul_tile_"+c]+"'>"
+  const printed=typeof gameAppearance==="function"&&gameAppearance()==="anime";
+  // Kiln marks are drawn once. On a 24px tile the silhouette carries the suit.
+  // Repeat the same print through source, hand, preview, drag, floor and inlaid wall.
+  const azulKilnPrints=printed&&(GRENDER.azul.prints??=(()=>{
+    const ink="#201931",paper="#fff7dc";
+    const petals=Array.from({length:5},(_,i)=>'<path transform="rotate('+i*72+' 32 32)" d="M32 33Q9 16 25 5L32 11 39 5Q55 16 32 33Z"/>').join("");
+    const rays=Array.from({length:8},(_,i)=>'<path transform="rotate('+i*45+' 32 32)" d="M27 15 32 3 37 15Z"/>').join("");
+    const icons={
+      r:["#e64647",'<g fill="'+paper+'">'+petals+'</g><circle cx="32" cy="32" r="8" fill="#ffd261"/>'],
+      w:[paper,'<g fill="#2d8069"><path d="M30 51Q-1 46 8 14Q36 17 30 51ZM32 37Q27 8 56 5Q62 35 32 37ZM35 51Q39 38 56 37Q57 54 35 51Z"/></g><path d="M32 59Q27 34 47 17M31 50 15 25" stroke="#172c26" stroke-width="4"/>'],
+      b:["#246cb7",'<path fill="'+paper+'" d="M-3 39Q6 38 13 19Q24 -2 46 14L51 23 38 18 42 26 29 22Q14 46 34 43Q48 42 66 30V50Q51 45 41 51Q14 69-3 51Z"/><path d="M-1 47Q8 47 15 36M40 57Q49 49 63 56" stroke="#2ab5d2" stroke-width="5"/><circle cx="53" cy="10" r="4" fill="white"/>'],
+      y:["#ffd153",'<g fill="#bf432e">'+rays+'</g><circle cx="32" cy="32" r="14" fill="#f46c32"/><path d="M23 31Q25 23 32 23" stroke="white" stroke-width="4"/>'],
+      k:["#231c39",'<path fill="#fff0ad" d="M32 1 40 22 61 22 44 36 51 58 32 45 12 58 20 36 2 22 24 22Z"/><path fill="#d04653" d="M32 19 38 32 32 42 26 32Z"/><path fill="white" stroke="none" d="M49 1 52 8 59 11 52 13 49 20 46 13 39 11 46 8Z"/>']
+    };
+    return Object.fromEntries(Object.entries(icons).map(([c,[ground,pattern]])=>{
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+        +'<rect width="64" height="64" fill="'+ground+'"/><path stroke="'+ink+'" stroke-width="3" opacity=".18" stroke-dasharray="2 6" d="M0 6H64M0 13H64M0 51H64M0 58H64"/>'
+        +'<g stroke="'+ink+'" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" fill="none">'+pattern+'</g></svg>';
+      return [c,"data:image/svg+xml,"+encodeURIComponent(svg).replaceAll("(","%28").replaceAll(")","%29")];
+    }));
+  })());
+  const tileSrc=c=>printed?azulKilnPrints[c]:BG["azul_tile_"+c];
+  const tile=c=>tileSrc(c)
+    ?"<img class='aztile' draggable='false' alt='"+MOTIFS[c]+"' src='"+tileSrc(c)+"'>"
     :"<span class='aztile'>"+MOTIFS[c]+"</span>";
   const firstMarker="<span class='azfirst-marker' role='img' aria-label='先手标记'>1</span>";
   const azSource=(tiles,src)=>{
@@ -50,7 +72,7 @@ azul(box,s){
         const v=wall[r+","+c],pattern=COLORS[(c-r+5)%5];
         wallHtml+="<div class='azwcell"+(v?" azfilled":"")+"' role='img' aria-label='"
           +(v?"已铺"+MOTIFS[v]:"待铺"+MOTIFS[pattern])+"' style='"
-          +bgImg((v?"azul_tile_":"azul_wall_cell_")+(v||pattern))+"'></div>";
+          +(printed?"background:center/cover no-repeat url("+tileSrc(v||pattern)+")":bgImg((v?"azul_tile_":"azul_wall_cell_")+(v||pattern)))+"'></div>";
       }
       wallHtml+="</div>";
     }
@@ -303,7 +325,7 @@ azul(box,s){
       move.pick={src:drag.src,col:drag.col,n:sourceCount(drag.src,drag.col)};refresh();
     }
     ghost.style.backgroundColor=colCss[drag.col];ghost.style.display="block";
-    ghost.style.backgroundImage=BG["azul_tile_"+drag.col]?"url("+BG["azul_tile_"+drag.col]+")":"";
+    ghost.style.backgroundImage=tileSrc(drag.col)?"url("+tileSrc(drag.col)+")":"";
     ghost.style.left=(e.clientX-13)+"px";ghost.style.top=(e.clientY-13)+"px";
     try{d.setPointerCapture(e.pointerId)}catch(_e){}
     const el=document.elementFromPoint(e.clientX,e.clientY),z=el&&el.closest("[data-azdrop]");
@@ -421,6 +443,9 @@ WEB_CSS = r"""
 [data-game-appearance=anime] .azslot-e,[data-game-appearance=anime] .azpenalty i{background:#ebddcb;box-shadow:inset 0 0 0 1px #7c6f64}
 [data-game-appearance=anime] .azdrop.azok{background:#ffe3b9;outline-color:#aa412f}
 [data-game-appearance=anime] .azpick .aztile{border:1px solid #231f20;box-shadow:2px 2px #292125}
+[data-game-appearance=anime] .azwcell:not(.azfilled){opacity:.25;filter:saturate(.6)}
+[data-game-appearance=anime] .azwcell.azfilled{box-shadow:0 0 0 1px #24182b,1px 2px #261b2b}
+[data-game-appearance=anime] .azpick.azchosen{outline-color:#ff6323;box-shadow:0 0 0 5px #24182b}
 /* Each board sizes its tile pitch from its available space, including narrow rooms. */
 .azboard{container-type:inline-size;overflow:hidden}
 .azbbody,.azfloors{--cell:clamp(14px,8.35cqw,37px)}

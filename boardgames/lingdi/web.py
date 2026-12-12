@@ -68,14 +68,43 @@ WEB_JS = r"""
     }
     return true;
   }
-  function tile(edges,anime,large=false){
-    const grass=anime?"#69d9b9":"#9dc866",brick=anime?"#ed81b7":"#c76738";
-    const road=anime?"#b6e6ff":"#ffedbe",line=anime?"#494795":"#785035";
+  // The three edges meet at the same points after each quarter turn. The
+  // centre seal keeps its orientation so the dominant region is readable.
+  function starTile(edges){
+    const north={
+      c:'<path d="M11 0H53V15L43 20H21L11 15Z" fill="#fa788d" stroke="#662c65" stroke-width="2"/>'+
+        '<path d="M14 14V5H21V10H28V5H36V10H43V5H50V14" stroke="#fff1be" stroke-width="3" fill="none"/>'+
+        '<path d="M16 18H48L44 22H20Z" fill="#9a4076"/>',
+      r:'<path d="M32 0V32" stroke="#172d68" stroke-width="20"/>'+
+        '<path d="M32 0V32" stroke="#68e7ff" stroke-width="15"/>'+
+        '<path d="M32 0V31" stroke="#3880d7" stroke-width="9"/>'+
+        '<path d="M32 2L35 10 32 18 29 10Z" fill="#fff9ba"/>',
+      f:'<path d="M11 0Q20 11 32 6Q45 11 53 0" fill="#dcf894"/>'+
+        '<path d="M32 17L19 10Q29 8 32 17Q35 8 45 10Z" fill="#27856e"/>'+
+        '<path d="M32 2L36 9 32 16 28 9Z" fill="#ffffdc"/>'
+    };
+    const seals={
+      c:'<path d="M19 43V30H45V43Z" fill="#fff1d2"/><path d="M16 31L22 22 28 31M36 31L42 22 48 31" fill="#ff7688"/>'+
+        '<path d="M26 43V26H38V43" fill="#ffbdae"/><path d="M23 28L32 15 41 28Z" fill="#cf346c"/>'+
+        '<path d="M29 43V38A3 3 0 0 1 35 38V43Z" fill="#573369"/>',
+      f:'<path d="M32 46Q15 41 16 28Q26 28 32 38Q38 28 48 28Q49 41 32 46Z" fill="#57ce88"/>'+
+        '<path d="M32 15L36 25 46 28 36 32 32 41 28 32 18 28 28 25Z" fill="#fff69e"/>',
+      r:'<path d="M16 35L21 24 39 44 28 48Z" fill="#ffbc50"/>'+
+        '<path d="M16 39L23 23 47 17 40 40 24 47Z" fill="#fffbc4"/>'+
+        '<path d="M23 23L47 17 32 33Z" fill="#fa7794"/><path d="M23 44L32 33 40 40Z" fill="#64d3ff"/>'
+    };
+    const background='<path d="M0 0H64V64H0Z" fill="#78d9b5"/>'+
+      '<path d="M0 18L18 0H45L0 45ZM64 20V46L46 64H20Z" fill="#b6edab"/>'+
+      '<path d="M5 5H9M7 3V7M56 56H60M58 54V58" stroke="#fff8ab" stroke-width="2"/>';
+    return background+dirs.map((d,i)=>'<g transform="rotate('+(i*90)+' 32 32)">'+north[edges[d]]+'</g>').join("")+
+      '<g stroke="#3b2859" stroke-width="2.2">'+seals[main(edges)]+'</g>';
+  }
+  function landTile(edges){
+    const grass="#9dc866",brick="#c76738",road="#ffedbe",line="#785035";
     const paths={
       c:'<path d="M9 0H55V10L45 20H19L9 10Z" fill="'+brick+'"/><path d="M10 1V10L19 20H45L54 10V1 M20 14V9H26V14H38V9H44V14" fill="none" stroke="'+line+'" stroke-width="2.7"/>',
       r:'<path d="M32 0V32" stroke="'+line+'" stroke-width="17"/><path d="M32 0V32" stroke="'+road+'" stroke-width="12"/><path d="M32 2V18" stroke="'+line+'" stroke-width="2" stroke-dasharray="3 5"/>',
-      f:anime?'<path d="M32 2L35 9L42 11L35 14L32 20L29 14L22 11L29 9Z" fill="#fffdd1"/>':
-        '<path d="M28 13L24 8M33 13V5M38 13L42 8" stroke="#46754b" stroke-width="3"/>'
+      f:'<path d="M28 13L24 8M33 13V5M38 13L42 8" stroke="#46754b" stroke-width="3"/>'
     };
     let drawing='<path fill="'+grass+'" d="M0 0H64V64H0Z"/><path fill="#f8ffab" opacity=".38" d="M0 0H64L0 64Z"/>';
     dirs.forEach((d,i)=>drawing+='<g transform="rotate('+(i*90)+' 32 32)">'+paths[edges[d]]+'</g>');
@@ -85,7 +114,10 @@ WEB_JS = r"""
       r:'<circle cx="32" cy="32" r="10" fill="'+road+'"/><path d="M25 32H39L33 26M39 32L33 38" fill="none"/>'
     };
     drawing+='<g stroke="'+line+'" stroke-width="2.8">'+emblem[main(edges)]+'</g>';
-    const e=art("lingdi-tile",drawing);
+    return drawing;
+  }
+  function tile(edges,anime,large=false){
+    const e=art("lingdi-tile",anime?starTile(edges):landTile(edges));
     if(large)dirs.forEach(d=>e.append(node("b","lingdi-edge lingdi-"+d,types[edges[d]])));
     return e;
   }
@@ -124,6 +156,23 @@ WEB_JS = r"""
     const tools=node("div","lingdi-tools"),foot=node("footer","lingdi-foot"),status=node("span","lingdi-status");
     status.setAttribute("role","status");
     board.style.setProperty("--n",s.size);
+    // An independent chart behind the grid, with no hit target or seat data.
+    if(anime)board.append(art("lingdi-chart",
+      '<g fill="none" stroke="#d9c4ff" stroke-width=".2">'+
+      '<circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="25"/>'+
+      '<circle cx="32" cy="32" r="19" stroke-dasharray=".35 .65"/>'+
+      '<path d="M0 8Q19 15 21 64M64 56Q43 49 43 0M3 64L64 3" opacity=".6"/>'+
+      '<path d="M32 4L35 25 51 13 39 29 60 32 39 35 51 51 35 39 32 60 29 39 13 51 25 35 4 32 25 29 13 13 29 25Z"/>'+
+      '<path d="M8 15L17 8 19 20 12 25 6 22M46 49L51 42 58 47 55 53 49 56"/></g>'+
+      '<g fill="#ffe6a0"><path d="M48 6A7 7 0 1 0 56 15A7.5 7.5 0 0 1 48 6"/>'+
+      '<path d="M9 43L10 47 14 48 10 49 9 53 8 49 4 48 8 47Z"/>'+
+      '<path d="M12 14L13 17 16 18 13 19 12 22 11 19 8 18 11 17Z"/>'+
+      '<path d="M48 45L49 48 52 49 49 50 48 53 47 50 44 49 47 48Z"/>'+
+      '<path d="M52 6L53 8 55 9 53 10 52 12 51 10 49 9 51 8Z"/>'+
+      '<circle cx="8" cy="15" r=".6"/><circle cx="17" cy="8" r=".7"/><circle cx="19" cy="20" r=".55"/>'+
+      '<circle cx="12" cy="25" r=".6"/><circle cx="6" cy="22" r=".65"/><circle cx="46" cy="49" r=".6"/>'+
+      '<circle cx="51" cy="42" r=".7"/><circle cx="58" cy="47" r=".5"/><circle cx="55" cy="53" r=".6"/>'+
+      '<circle cx="49" cy="56" r=".6"/></g>'));
     if(!frames.has(s))frames.set(s,{rot:0,at:null,target:null});
     const v=frames.get(s);
     const active=member&&s.turn_uid===uid&&room.status==="playing"&&!end&&!!s.current&&!v.sending;
@@ -185,7 +234,12 @@ WEB_JS = r"""
         if(t.owner!=null){b.dataset.owner=t.owner;b.append(pawn(color(t.owner),anime));}
         if(key===owned&&allowed){b.append(pawn(color(uid),anime));b.classList.add("lingdi-draft");}
       }else if(ok){
-        b.append(node("span","lingdi-dot",empty&&r===4&&c===4?"✥":"+"));
+        const centre=empty&&r===4&&c===4;
+        if(anime&&centre)b.append(art("lingdi-compass",
+          '<circle cx="32" cy="32" r="26" fill="#362268" stroke="#ffe497" stroke-width="3"/>'+
+          '<path d="M32 3L38 26 60 32 38 38 32 61 26 38 4 32 26 26Z" fill="#ffe287"/>'+
+          '<path d="M32 17L39 32 32 47 25 32Z" fill="#ff7599" stroke="white" stroke-width="2"/>'));
+        else b.append(node("span","lingdi-dot",centre?"✥":"+"));
       }else if((r*11+c*5)%7===0){
         b.append(art("lingdi-grove",anime?'<path fill="#dbb7ff" d="M32 5L38 23L57 30L38 37L32 57L26 37L7 30L26 23Z"/>':
           '<path d="M5 48L20 15L35 48ZM26 48L44 6L62 48Z" fill="#749357"/><path d="M20 47V55M44 47V55" stroke="#766842" stroke-width="4"/>'));
@@ -203,7 +257,8 @@ WEB_JS = r"""
         repaint(".lingdi-rotate");
       }
       const rb=button("lingdi-rotate","顺时针旋转 90 度",active,rotate);
-      rb.textContent="↻ "+v.rot*90+"°";
+      rb.append(art("lingdi-turn-icon",'<path d="M47 18A22 22 0 1 0 53 37M48 4V21H31" stroke="currentColor" stroke-width="6" fill="none"/>'),
+        node("span","","旋转 "+v.rot*90+"°"));
       const mb=button("lingdi-toggle","在新板块上放米宝",available,()=>{
         if(!fresh())return;
         v.failed=false;v.target=v.target?null:"self";repaint(".lingdi-toggle");
@@ -224,7 +279,7 @@ WEB_JS = r"""
     });
     place.textContent=v.failed?"重试":"放置";
     status.textContent=end?turn:v.sending?"提交中…":!member?"观战 · "+turn:!active?turn:v.failed?"未放置，可重试":
-      v.at&&v.target&&!allowed?"已有对方米宝，请取消随板":v.at?(owned?"米宝 → "+owned:available?"可点无主地块放米宝":"米宝已用完"):
+      v.at&&v.target&&!allowed?"对方已占，取消随板":v.at?(owned?"米宝 → "+owned:available?"可点米宝随板或选旧地":"米宝已用完"):
       count?(empty?"任选空格预放":"可放 "+count+" 格"):"试试旋转或跳过";
     foot.append(status);
     if(member&&!end)foot.append(pass,place);
@@ -256,10 +311,8 @@ WEB_CSS = r"""
 .lingdi-seat strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 .lingdi-board{width:100%;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:repeat(var(--n),minmax(0,1fr));aspect-ratio:1;gap:1px;padding:6px;border:2px solid var(--rim);border-radius:9px}
 #gmain .lingdi-table .lingdi-cell{min-width:0;min-height:0;overflow:hidden;border-radius:2px}
-#gmain .lingdi-table .lingdi-cell.lingdi-hover,#gmain .lingdi-table .lingdi-cell:enabled:hover{box-shadow:inset 0 0 0 3px #ffb83a}
-.lingdi-table .lingdi-cell.lingdi-preview:after{content:"";position:absolute;inset:0;border:3px solid #ffb828;pointer-events:none}
-.lingdi-status{flex:1;font-size:13px}
-.lingdi-tools{padding:6px 8px;justify-content:center}
+.lingdi-status{flex:1;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+.lingdi-tools{padding:6px 8px;justify-content:center;flex-wrap:wrap}
 #gmain .lingdi-table :is(.lingdi-rotate,.lingdi-pass,.lingdi-place,.lingdi-toggle){border:1px solid var(--rim);border-radius:8px;min-height:42px;padding:5px 10px;font-weight:bold;background:var(--ink);color:var(--wood);gap:3px}
 #gmain .lingdi-table .lingdi-pass{background:none;color:var(--ink);font-size:13px}
 #gmain .lingdi-table .lingdi-place{background:#ffdb76;color:#44281f;min-width:75px}
@@ -268,7 +321,7 @@ WEB_CSS = r"""
 .lingdi-play{padding:0 6px}
 @container(min-width:595px){
  .lingdi-play{display:grid;grid-template-columns:minmax(0,1fr) 194px;gap:8px;padding:4px 10px 10px;max-width:686px;margin:auto}
- .lingdi-tools{flex-direction:column;gap:14px}
+ .lingdi-tools{flex-direction:column;gap:14px;flex-wrap:nowrap}
  .lingdi-foot{border-top:1px solid var(--rim)}
  .lingdi-status{font-size:15px}
 }
@@ -277,30 +330,60 @@ WEB_CSS = r"""
  .lingdi-head,.lingdi-foot{padding:5px 7px}
  .lingdi-seat,#gmain .lingdi-table .lingdi-seat{padding:4px 5px;font-size:12px}
  .lingdi-tools{padding:5px 0}
+ #gmain .lingdi-table :is(.lingdi-rotate,.lingdi-toggle){padding-inline:6px}
 }
 .lingdi-table{--rim:#b0844d;--wood:#403120;--ink:#fff2cf;background:repeating-linear-gradient(3deg,#594026,#634829 6px,#594026 9px)}
 .lingdi-table.lingdi-magic{--rim:#9584d5;--wood:#2a254e;--ink:#f5eaff;background:linear-gradient(130deg,#353477,#8459a6)}
 .lingdi-board{background:linear-gradient(45deg,#789365,#9da568)}
-.lingdi-magic .lingdi-board{background:linear-gradient(35deg,#a16fbb,#5891d2)}
+#gmain .lingdi-table .lingdi-turn-icon{width:19px;display:block}
+.lingdi-magic .lingdi-head{background:linear-gradient(90deg,#352760,#292047)}
+.lingdi-magic .lingdi-head b{color:#ffdf96;letter-spacing:.08em}
+.lingdi-magic .lingdi-board{position:relative;isolation:isolate;
+ background:radial-gradient(ellipse at 12% 100%,#bd70b1,transparent 60%),
+ radial-gradient(ellipse at 94% 6%,#489abd,transparent 63%),#31276d;
+ border-color:#e8c687;box-shadow:inset 0 0 0 2px #362061,inset 0 0 0 3px #d5ae8577}
+.lingdi-chart{position:absolute;inset:4px;z-index:-1;pointer-events:none;opacity:.63}
+.lingdi-compass{display:block;width:88%;aspect-ratio:1;pointer-events:none}
+.lingdi-magic .lingdi-tools{background:linear-gradient(145deg,#39285a,#251e40);border-radius:9px}
+.lingdi-magic .lingdi-foot{background:#251e40}
+.lingdi-magic .lingdi-edge{color:#30224a;background:#fffae6;box-shadow:0 1px 0 1px #6d4072ab}
 #gmain .lingdi-table .lingdi-cell{background:#e0db9a}
-#gmain .lingdi-table .lingdi-cell:nth-child(2n){background:#d0d58a}
-#gmain .lingdi-table.lingdi-magic .lingdi-cell{background:#353871;border-radius:15%}
-#gmain .lingdi-table.lingdi-magic .lingdi-cell:nth-child(2n){background:#3e4388}
+#gmain .lingdi-table .lingdi-cell:nth-of-type(2n){background:#d0d58a}
+#gmain .lingdi-table.lingdi-magic .lingdi-cell{background:#170e4059;border-radius:3px;box-shadow:inset 0 0 0 1px #e3edff33}
+#gmain .lingdi-table.lingdi-magic .lingdi-cell:nth-of-type(2n){background:#22164e47}
 #gmain .lingdi-table .lingdi-cell.lingdi-open{background:#ffedb7}
-#gmain .lingdi-table.lingdi-magic .lingdi-cell.lingdi-open{background:radial-gradient(ellipse at top,#7367c2,#393882)}
+#gmain .lingdi-table.lingdi-magic .lingdi-cell.lingdi-open{background:#dbb3ff0a;box-shadow:inset 0 0 0 1px #ffeaff52}
+#gmain .lingdi-table.lingdi-magic .lingdi-board:not(.lingdi-start) .lingdi-open{
+ background:#ffe196;color:#32195b;box-shadow:inset 0 0 0 2px #ffb64e}
+.lingdi-magic .lingdi-board:not(.lingdi-start) .lingdi-open .lingdi-dot{font-size:20px;opacity:1;color:#43255f}
+#gmain .lingdi-table .lingdi-cell:is(.lingdi-hover,:enabled:hover):after,
+#gmain .lingdi-table .lingdi-cell.lingdi-preview:after{
+ content:"";position:absolute;inset:0;border:3px solid #ffb828;box-shadow:inset 0 0 0 1px #6c321a;pointer-events:none}
+@media(hover:none){
+ #gmain .lingdi-table .lingdi-cell:hover:not(.lingdi-preview,.lingdi-hover):after{content:none}
+}
+/* Open each side of the preview at the join with neighbouring tiles. */
+#gmain .lingdi-table .lingdi-cell.lingdi-preview:after{
+ mask:linear-gradient(90deg,#000 29%,transparent 29% 71%,#000 71%),
+      linear-gradient(#000 29%,transparent 29% 71%,#000 71%);mask-composite:intersect}
+#gmain .lingdi-table.lingdi-magic .lingdi-cell.lingdi-preview:after{
+ border:2px solid #fff9b6;box-shadow:inset 0 0 0 2px #ee5a8e}
+#gmain .lingdi-table .lingdi-cell[data-edges]{border-radius:1px}
+#gmain .lingdi-table .lingdi-cell:focus-visible{outline:3px solid #ffb828;outline-offset:1px}
+#gmain .lingdi-table .lingdi-cell[data-edges] .lingdi-pawn{width:58%;background:#fffaec;box-shadow:0 0 0 1px #493831;border-radius:50%;filter:none}
+#gmain .lingdi-table .lingdi-cell.lingdi-draft .lingdi-pawn{background:#ffda60;box-shadow:0 0 0 2px #502666}
 .lingdi-tile,.lingdi-grove{display:block;position:absolute;inset:0}
 .lingdi-grove{inset:13%;opacity:.45}
 .lingdi-dot{color:#825724;font-size:18px;font-weight:bold}
 .lingdi-magic .lingdi-dot{color:#ffe8ac}
-.lingdi-cell:nth-child(41) .lingdi-dot{font-size:24px}
-.lingdi-open:not(:nth-child(41)) .lingdi-dot{opacity:.82}
+.lingdi-cell:nth-of-type(41) .lingdi-dot{font-size:24px}
+.lingdi-open:not(:nth-of-type(41)) .lingdi-dot{opacity:.82}
 .lingdi-open .lingdi-dot{line-height:1}
 
-.lingdi-board.lingdi-start .lingdi-open:not(:nth-child(41)) .lingdi-dot{font-size:11px;opacity:.55}
+.lingdi-board.lingdi-start .lingdi-open:not(:nth-of-type(41)) .lingdi-dot{font-size:11px;opacity:.55}
 .lingdi-pawn{display:block;width:26px;aspect-ratio:1;filter:drop-shadow(0 1px 0 white)}
 .lingdi-seat .lingdi-pawn{width:21px;margin-right:-5px}
-.lingdi-cell .lingdi-pawn{position:absolute;width:68%;filter:drop-shadow(0 0 2px white)}
-.lingdi-cell.lingdi-draft .lingdi-pawn{filter:drop-shadow(0 0 3px yellow)}
+.lingdi-cell .lingdi-pawn{position:absolute}
 .lingdi-claimable:before{content:"+";position:absolute;z-index:1;right:1px;bottom:1px;border-radius:50%;width:14px;line-height:14px;background:white;color:#194f51}
 #gmain .lingdi-table .lingdi-face{width:80px;aspect-ratio:1;touch-action:none;border:2px solid #ffe9a3;box-shadow:0 3px 0 var(--rim);border-radius:7px;overflow:hidden;cursor:grab}
 .lingdi-edge{position:absolute;transform:translate(-50%,-50%);border-radius:3px;font:700 11px/14px sans-serif;width:14px;background:#fff4cc;color:#332e2d}

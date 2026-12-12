@@ -29,9 +29,15 @@ const colors=['o','d','r','e','s'];
   for(const p of [a,b]){
    await p.locator('#glQuery').fill('gemcity');
    const tile=p.locator('[data-game="gemcity"]');
-   const cover=tile.locator('img[data-gallery-cover]');
+   const cover=tile.locator(p===a?'img.gallery-fallback':'img[data-gallery-cover]');
    await cover.waitFor();
-   assert.equal(await cover.getAttribute('src'),p===a?'/game-art/gemcity-plain-v3-cover.webp':'/game-art/gemcity-night-market-cover.webp');
+   const src=await cover.getAttribute('src');
+   if(p===a){
+    assert.match(src,/^data:image\/svg\+xml;utf8,/);
+    assert.equal(src,await p.evaluate(()=>lobbyMiniature('gemcity','plain')));
+    const svg=decodeURIComponent(src);
+    assert.ok(svg.includes('<path ') && (svg.match(/<ellipse /g)||[]).length===3);
+   }else assert.equal(src,'/game-art/gemcity-night-market-cover.webp');
    await cover.evaluate(e=>e.decode());
    if(out)await capture(p,'#globby',p===a?'lobby-plain-390':'lobby-anime-390');
   }

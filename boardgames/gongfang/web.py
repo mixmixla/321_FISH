@@ -32,12 +32,44 @@ WEB_JS = r"""
     '<path d="M43 11Q54 27 36 40T38 80Q60 87 82 80Q102 53 84 40T77 11Z" fill="#ffefcd"/><ellipse cx="60" cy="12" rx="18" ry="5" fill="#406ca1"/><path d="M46 26Q60 31 74 26M37 74H83" stroke="#327196" stroke-width="5"/><path d="M43 66Q61 60 69 38M55 58Q39 56 41 44Q55 44 55 58M59 56Q72 44 79 52Q73 62 59 56" stroke="#285381" fill="#5796a4"/>',
     '<path d="M82 34C115 11 126 64 84 69V60C107 57 106 28 85 45Z" fill="#477b68"/><path d="M36 52L17 35 4 37Q11 60 36 69" fill="#488871"/><path d="M41 28Q15 43 34 76Q60 90 86 76Q103 42 78 28Z" fill="#337669"/><circle cx="60" cy="15" r="7" fill="#e7a547"/><path d="M32 31Q60 5 88 31Z" fill="#77aa7b"/><path d="M36 71Q62 79 84 71M41 36H79" stroke="#ffc36b"/><path d="M60 39L66 50 78 54 66 58 60 69 54 58 42 54 54 50Z" fill="#ffc86a" stroke="none"/>'
   ];
+  // One silhouette, liquid line and seal per reward. The number remains
+  // visible on the shelf even when a worker stands in front of the vessel.
   const bottles = [
     '',
-    'M48 19V35Q13 51 40 82H80Q107 51 72 35V19Z',
-    'M48 18V35C25 20 1 55 60 86C119 55 95 20 72 35V18Z',
-    'M48 17V32L12 74L20 84H100L108 74L72 32V17Z',
-    'M47 19V29C3 43 26 90 60 87C94 90 117 43 73 29V19Z'
+    // Dew. A long-necked glass vial with a silver collar.
+    '<path d="M50 11H70L67 39Q99 58 80 80Q60 91 40 80Q21 58 53 39Z" fill="#aeefff"/>'+
+    '<path d="M36 56Q46 50 60 56T84 56Q89 84 60 84T36 56Z" fill="#1398ce" stroke="none"/>'+
+    '<path d="M37 58Q46 52 60 58T83 58M53 28H67" stroke="#6dffff"/>'+
+    '<path d="M47 14L45 7H75L73 14Z" fill="#bca0ff" stroke="#4d3671"/>'+
+    '<path d="M49 19H71M48 23H72" stroke="#ffdc7d" stroke-width="4"/>'+
+    '<path d="M60 46Q78 64 68 72Q60 79 52 72Q42 64 60 46Z" fill="#73f6fd"/>'+
+    '<path d="M56 64L55 67M40 53L43 50" stroke-width="4"/>',
+    // Rose. A twin lobed flask, silk bow and an enamel heart.
+    '<path d="M50 15H70V34C94 18 117 51 60 85C3 51 26 18 50 34Z" fill="#ffb5c9"/>'+
+    '<path d="M30 50Q45 43 58 51T90 49Q88 62 60 81Q35 65 30 50Z" fill="#e34080" stroke="none"/>'+
+    '<path d="M49 21L44 6H76L71 21Z" fill="#ff9687" stroke="#802d63"/>'+
+    '<path d="M59 24Q30 4 40 32L59 27L81 32Q89 4 59 24Z" fill="#ff6494"/>'+
+    '<circle cx="60" cy="25" r="6" fill="#ffec8e"/>'+
+    '<path d="M60 50C73 35 87 54 60 70C33 54 47 35 60 50Z" fill="#ffebae"/>'+
+    '<path d="M35 44Q36 39 41 38M79 56L76 60" stroke-width="4"/>',
+    // Solar glass. A broad faceted base, a gold neck and a rising sun.
+    '<path d="M48 16H72V32L104 70L94 82H26L16 70L48 32Z" fill="#ffdea3"/>'+
+    '<path d="M21 70L37 50Q51 43 65 49T86 53L100 70L92 79H28Z" fill="#f37637" stroke="none"/>'+
+    '<path d="M23 70H97M53 35L37 70 45 80M67 35L83 70 75 80" stroke="#ffb34f"/>'+
+    '<path d="M45 14L60 2L75 14L69 21H51Z" fill="#ffbd40" stroke="#9b4a2b"/>'+
+    '<path d="M46 23H74M48 29H72" stroke="#fff6ca" stroke-width="5"/>'+
+    '<path d="M60 35V45M60 67V76M40 56H48M72 56H80M45 41L51 47M45 71L51 65M69 47L75 41M69 65L75 71" stroke="#fff7a7" stroke-width="4"/>'+
+    '<circle cx="60" cy="56" r="9" fill="#ffed89"/><path d="M32 60L41 49" stroke-width="4"/>',
+    // Lunar glass. The two handles and crescent read against the dark niche.
+    '<path d="M35 39Q14 15 10 42Q10 59 36 66M85 39Q106 15 110 42Q110 59 84 66" stroke="#ffdf88" stroke-width="6"/>'+
+    '<path d="M41 84L48 72H72L79 84Z" fill="#ffbb48" stroke="#ffc66c"/>'+
+    '<path d="M45 23H75V30C109 37 100 79 60 79C20 79 11 37 45 30Z" fill="#ca9fff"/>'+
+    '<path d="M27 48Q43 38 60 46T93 47Q98 76 60 76Q26 76 27 48Z" fill="#713dde" stroke="none"/>'+
+    '<path d="M41 23L35 7L50 15L60 3L70 15L85 7L79 23Z" fill="#ffca60" stroke="#fff1b6"/>'+
+    '<path d="M43 28H77" stroke="#ffdb87" stroke-width="5"/>'+
+    '<path d="M55 37A17 17 0 1 0 76 57A15 15 0 0 1 55 37Z" fill="#ffec96" stroke="#fff5b5"/>'+
+    '<path d="M69 31L72 40L80 44L72 47L69 56L66 47L58 44L66 40Z" fill="#fff7b1" stroke="none"/>'+
+    '<path d="M35 42L31 49M85 61L82 64" stroke-width="4"/>'
   ];
   function product(pts, magic) {
     let art = '<ellipse cx="60" cy="83" rx="47" ry="7" fill="#221637" opacity=".32"/>';
@@ -45,15 +77,9 @@ WEB_JS = r"""
       art += '<g stroke="#623e2e" stroke-width="2.6">'+clay[pts]+
         '<path d="M37 45l-1 6" stroke="#fff9db" stroke-width="5"/></g>';
     } else {
-      const tint = ["","#17c9ec","#ff5597","#ffab3e","#aa71ff"][pts];
-      art += '<g stroke="#3d275d" stroke-width="3"><path d="M44 5H76L72 21H48Z" fill="#df9562"/>'+
-        '<path d="'+bottles[pts]+'" fill="'+tint+'" stroke="#fbebff"/>'+
-        '<path d="M44 22H76" stroke="#ffdb78" stroke-width="9"/>'+
-        '<path d="M47 19H73" stroke="#fffde1"/>'+
-        '<path d="M42 46Q35 51 36 57" stroke="white" stroke-width="5"/>'+
-        '<path d="M44 71Q60 79 76 71" stroke="#59166d" stroke-opacity=".35" stroke-width="6"/>'+
-        '<path d="M61 39L66 51 79 53 69 61 71 74 61 67 50 74 52 61 43 53 56 51Z" stroke="#f6a846" stroke-width="1.8" fill="#fff6b3"/>'+
-        '<path fill="#fff4a5" stroke="none" d="M22 12l3 9 7 3-7 3-3 9-3-9-7-3 7-3zM100 53l3 8 6 2-6 2-3 8-3-8-6-2 6-2z"/></g>';
+      art += '<g stroke="#fff5ff" stroke-width="2.6">'+bottles[pts]+'</g>'+
+        '<path d="M21 18L24 25 30 27 24 30 21 38 18 30 12 27 18 25Z" fill="#fff4a5"/>'+
+        '<path d="M100 59L102 65 107 67 102 69 100 75 98 69 93 67 98 65Z" fill="#ffe3ad"/>';
     }
     return icon("gf-prop", art);
   }
@@ -102,7 +128,13 @@ WEB_JS = r"""
       b.disabled=busy||!ready;
       b.append(product(spot.pts,magic),node("b","gf-value","+"+spot.pts));
       const tag=node("span","gf-tag");
-      tag.append(node("span","gf-id","#"+id),node("span","gf-name",busy?gnick(u):ready?"派工":"空闲"));
+      // Keep the original zero-based station number used in the round log.
+      b.append(node("span","gf-id",id+"号"));
+      if(!busy&&ready){
+        tag.style.setProperty("--gf-owner",tint(uid));
+        tag.append(worker(magic,false));
+      }
+      tag.append(node("span","gf-name",busy?gnick(u):ready?"派工":"空闲"));
       if(busy){
         b.style.setProperty("--gf-owner",tint(u));b.append(worker(magic,false));
       }else if(ready)b.onclick=()=>send({op:"work",id});
@@ -154,32 +186,49 @@ WEB_CSS = r"""
  background:repeating-linear-gradient(0deg,#7b452b 0 1px,transparent 2px 20px),linear-gradient(115deg,#925733,#b07240,#85502d)}
 #gmain .gf-table .gf-spot{height:clamp(110px,26cqw,173px);overflow:hidden;padding:0;border-radius:9px;border:2px solid var(--gf-edge);box-shadow:0 3px 0 #3f221b,inset 0 0 0 3px #fff2bf88;
  background:repeating-linear-gradient(2deg,#c890531f 0 3px,transparent 3px 9px),radial-gradient(ellipse at 40% 75%,#ffeac1 0 27%,#efc58c 28% 30%,#ffdfa6 31% 50%,#d8a069)}
-#gmain .gf-table .gf-spot:enabled:hover,#gmain .gf-table .gf-spot:enabled:active{border-color:#ffeb8a;box-shadow:0 0 0 2px var(--gf-button)}
+#gmain .gf-table .gf-spot:enabled:active{border-color:#ffeb8a;box-shadow:0 0 0 2px var(--gf-button)}
 .gf-prop{position:absolute;inset:7% 6% 21% 3%;display:block;filter:drop-shadow(0 3px 1px #602b242b)}
 .gf-value{position:absolute;top:5%;right:4%;padding:3px 6px;line-height:1.3;color:#542820;background:linear-gradient(#fff3ad,#ffbb51);border-radius:20px;border:1px solid #864921;box-shadow:0 2px 0 #8f4e2c;font-size:clamp(14px,3cqw,21px)}
 .gf-tag{position:absolute;background:var(--gf-tag);color:var(--gf-ink);bottom:0;left:0;right:0;gap:5px;justify-content:center;height:22%;font-size:clamp(12px,2.2cqw,15px);font-weight:700;padding:0 4px}
-.gf-id{opacity:.86;font-size:.92em}
+.gf-id{position:absolute;top:6%;left:4%;font:700 clamp(11px,2cqw,14px)/1.3 system-ui;
+ padding:1px 3px;border-radius:3px;background:var(--gf-tag);color:var(--gf-ink)}
+.gf-tag .gf-worker{width:25px;margin:0 -3px;filter:drop-shadow(0 1px 0 #ffefa8)}
+.gf-spot:disabled:not(.gf-busy) .gf-tag{background:var(--gf-dark);color:var(--gf-cream)}
+.gf-spot:enabled:active .gf-prop{transform:translateY(2px)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .gf-spot:enabled .gf-prop{transition:transform .15s}
+ .gf-spot:enabled:hover .gf-prop{transform:translateY(-3%)}
+}
 .gf-busy .gf-prop{transform:translate(-18%,12%) scale(.67)}
-.gf-busy .gf-worker{position:absolute;width:57%;right:5%;bottom:16%;filter:drop-shadow(0 2px 1px #42282b99)}
+.gf-busy .gf-worker{position:absolute;width:52%;height:51%;margin:0;right:7%;bottom:21%;filter:drop-shadow(0 2px 1px #42282b99)}
 .gf-busy .gf-tag{background:var(--gf-owner);color:#201b30}
 .gf-status{flex:1}
 #gmain .gf-table .gf-pass{background:var(--gf-button);color:white;border-radius:8px;gap:6px;padding:4px 12px;min-height:42px;border:1px solid #f6cf90}
 .gf-bell{display:block;width:31px}
 #gmain .gf-table .gf-pass:disabled{opacity:.6}
 #gmain .gf-table .gf-pass:enabled:hover{outline:2px solid #ffcd68}
-.gf-magic .gf-bench{background:radial-gradient(ellipse,#6456a2,#302452)}
+.gf-magic .gf-bench{background:linear-gradient(130deg,#4a3a84,#221a42 70%)}
 #gmain .gf-table.gf-magic .gf-spot{border-color:#deb780;border-radius:50% 50% 10px 10px / 20% 20% 10px 10px;
- background:radial-gradient(circle at 50% 60%,#5846ac 0 32%,#ddadf6 33%,transparent 34% 39%,#9980e3 40% 41%,transparent 42%),radial-gradient(ellipse at top,#8e75cb,#352966 70%);
+ background:radial-gradient(ellipse 47% 8% at 50% 74%,#ae99f9aa,transparent 92%),
+ radial-gradient(circle at 18% 57%,#fffda7 0 1px,transparent 1.5px),
+ radial-gradient(circle at 84% 38%,#ffd1ec 0 1.3px,transparent 2px),
+ radial-gradient(ellipse at 50% 46%,#7362bc,#302055 72%);
  box-shadow:inset 0 0 0 3px #534479,0 3px 0 #211641}
-.gf-magic .gf-prop{filter:drop-shadow(0 0 6px #d7aff4)}
+.gf-magic .gf-tag{border-top:1px solid #d6acfa;background:linear-gradient(90deg,#49357c,#69459c,#49357c)}
+.gf-magic .gf-busy .gf-tag{background:var(--gf-owner);border-color:#ffefa2}
+.gf-magic .gf-prop{filter:drop-shadow(0 2px 1px #342151) drop-shadow(0 0 4px #d7aff488)}
 .gf-magic .gf-value{top:9%;right:3%}
-#gmain .gf-magic .gf-spot:enabled:hover{border-color:#fffbb9;box-shadow:0 0 9px #fffaa2}
+.gf-magic .gf-id{top:11%;left:4%;background:#302050;color:#f0dbff}
+@media(hover:hover){
+ #gmain .gf-table .gf-spot:enabled:hover{border-color:#ffeb8a;box-shadow:0 0 0 2px var(--gf-button)}
+ #gmain .gf-table.gf-magic .gf-spot:enabled:hover{border-color:#fffbb9;box-shadow:0 0 9px #fffaa2}
+}
 @container(min-width:531px){
- .gf-bench:has(:nth-child(12)){grid-template-columns:repeat(4,minmax(0,1fr))}
- #gmain .gf-table .gf-bench:has(:nth-child(9)) .gf-spot{height:clamp(116px,15dvh,135px)}
+ .gf-bench:has(> :nth-child(12)){grid-template-columns:repeat(4,minmax(0,1fr))}
+ #gmain .gf-table .gf-bench:has(> :nth-child(9)) .gf-spot{height:clamp(116px,15dvh,135px)}
 }
 @container(max-width:530px){
- #gmain .gf-table .gf-bench:has(:nth-child(12)) .gf-spot{height:clamp(85px,10.5dvh,103px)}
+ #gmain .gf-table .gf-bench:has(> :nth-child(12)) .gf-spot{height:clamp(85px,10.5dvh,103px)}
  .gf-bar,.gf-foot{padding:6px 9px;font-size:13px}
  .gf-bar b{font-size:15px}
  .gf-seats{gap:5px;padding:6px}
@@ -188,7 +237,9 @@ WEB_CSS = r"""
  .gf-count{font-size:14px}
  .gf-bench{padding:7px;gap:6px}
  #gmain .gf-table .gf-spot{height:clamp(100px,33cqw,131px)}
- .gf-prop{inset:12% 6% 20% 1%}
+ .gf-prop{inset:16% 4% 20%}
+ .gf-tag .gf-worker{width:23px}
+ .gf-id{font-size:11px;padding-inline:2px}
  .gf-value{padding:1px 4px}
  #gmain .gf-table .gf-pass{padding:3px 8px}
 }

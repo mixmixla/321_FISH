@@ -48,6 +48,8 @@ class RpsGame(BaseGame):
         return None
 
     def act(self, uid: int, action: dict) -> list:
+        if len(self.players) < self.min_players:
+            raise GameRuleError("人数不足，对局已中止")
         if self.phase != "collecting":
             raise GameRuleError("本轮已揭晓，等待下一轮")
         if uid not in self.players:
@@ -71,6 +73,19 @@ class RpsGame(BaseGame):
         self.submitted[uid] = c
         if len(self.submitted) == len(self.players):
             self._resolve()
+        return []
+
+    def player_left(self, uid):
+        if uid not in self.players:
+            return []
+        self.players.remove(uid)
+        self.scores.pop(uid, None)
+        self.submitted.pop(uid, None)
+        # 只保留已揭晓的对阵。人数不足时中止，不能让超时再结算本轮。
+        if len(self.players) < self.min_players:
+            self.submitted.clear()
+        elif len(self.submitted) == len(self.players):
+            return self._resolve(announce=True)
         return []
 
     def tick(self, now: float) -> list:

@@ -87,5 +87,7 @@ def test_web_siji_has_clickable_hand_and_engine():
 def test_web_nimmt_guards_chosen():
     src = (ROOT / "web.py").read_text(encoding="utf-8")
     seg = src.split("nimmt(box,s){", 1)[1].split("davinci(box,s){", 1)[0]
-    assert "s.chosen" in seg
-    assert 'op:"choose",card' in seg
+    assert "NimmtTable.render(box,s)" in seg
+    from boardgames.nimmt_web import WEB_JS
+    assert "s.chosen?.[state.uid]" in WEB_JS and "card(n,!picked,true)" in WEB_JS
+    assert "c.disabled=!playable" in WEB_JS and "op:'choose',card:n" in WEB_JS

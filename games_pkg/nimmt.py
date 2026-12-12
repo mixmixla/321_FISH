@@ -40,7 +40,7 @@ class NimmtGame(BaseGame):
         self.choices = {}         # uid -> card
         self.bulls = {u: 0 for u in players}
         self.round = 1
-        self.open_choices = None   # 本轮所有选择（揭晓后）
+        self.open_choices = []     # 上轮结算后才公开，按落牌顺序排列
         self.phase = "choose"
         self.winner = None
 
@@ -73,7 +73,9 @@ class NimmtGame(BaseGame):
     def _resolve(self):
         order = sorted(self.choices.items(), key=lambda kv: kv[1])
         msgs = []
+        revealed = []
         for uid, card in order:
+            previous_bulls = self.bulls[uid]
             best = None
             for i, r in enumerate(self.table):
                 if r and r[-1] < card:
@@ -81,12 +83,12 @@ class NimmtGame(BaseGame):
                         best = i
             if best is None:
                 # 比所有列头小 → 吞一列
-                ti = self._min_col()
-                taken = self.table[ti]
+                best = self._min_col()
+                taken = self.table[best]
                 bh = sum(heads(x) for x in taken)
                 self.bulls[uid] += bh
-                self.table[ti] = [card]
-                msgs.append(f"🔻 {self._nick(uid)} 出 {card}，吞下第 {ti + 1} 列（-{bh} 牛头）起新列")
+                self.table[best] = [card]
+                msgs.append(f"🔻 {self._nick(uid)} 出 {card}，吞下第 {best + 1} 列（-{bh} 牛头）起新列")
             else:
                 self.table[best].append(card)
                 if len(self.table[best]) > 5:          # 第 6 张 → 吞前 5 张
@@ -96,6 +98,9 @@ class NimmtGame(BaseGame):
                     last = self.table[best][-1]
                     self.table[best] = [last]
                     msgs.append(f"⚡ {self._nick(uid)} 出 {card} 拉爆第 {best + 1} 列（-{bh} 牛头）")
+            revealed.append({"uid": uid, "card": card, "row": best + 1,
+                             "penalty": self.bulls[uid] - previous_bulls})
+        self.open_choices = revealed
         self.choices = {}
         self.round += 1
         if self.round > ROUNDS:
@@ -115,8 +120,9 @@ class NimmtGame(BaseGame):
     def snapshot(self):
         return {
             "game": self.name, "status": "playing",
-            "round": self.round, "table": self.table,
-            "hands": {str(u): sorted(h) for u, h in self.hands.items()},
+            "round": self.round, "table": [row.copy() for row in self.table],
+            "hand_counts": {str(u): len(h) for u, h in self.hands.items()},
+            "revealed": self.open_choices,
             "chosen": {str(u): 1 for u in self.choices},
             "bulls": {str(u): v for u, v in self.bulls.items()},
             "players": list(self.players), "winner_uid": self.winner,

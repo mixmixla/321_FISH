@@ -36,6 +36,7 @@ class DaVinCiGame(BaseGame):
         self.dead = []
         self.discard = []
         self.last_action = None
+        self.last_guess = None
         self.winner = None
         self.phase = "playing"
         self._drawn_this_turn = False
@@ -137,11 +138,10 @@ class DaVinCiGame(BaseGame):
             raise GameRuleError("位置超出范围")
         r = rows[pos]
         hit = (r["v"] == val)
-        drawn_open = None
+        penalty = False
         if hit:
             old = r["open"]
             r["open"] = True
-            drawn_open = True
             msgs = [f"🎯 {self._nick(uid)} 猜中 {self._nick(target)} 第 {pos + 1} 位 = "
                     f"{self._label(r['v'])}（翻开）"]
             if not old:
@@ -152,11 +152,13 @@ class DaVinCiGame(BaseGame):
             if last_drawn and last_drawn in [x for x in self.hands[uid] if not x["removed"]] \
                     and not last_drawn["open"]:
                 last_drawn["open"] = True
+                penalty = True
                 msgs = [f"❌ {self._nick(uid)} 猜 {self._nick(target)} 第 {pos + 1} 位 = {self._label(val)} 猜错了！",
                         f"🂠 自罚翻开自己刚摸的牌：{self._label(last_drawn['v'])}"]
             else:
                 msgs = [f"❌ {self._nick(uid)} 猜 {self._nick(target)} 第 {pos + 1} 位 = {self._label(val)} 猜错了"]
-            drawn_open = False
+        self.last_guess = {"uid": uid, "target": target, "pos": pos, "val": val,
+                           "hit": hit, "penalty": penalty}
         self.last_action = ("guess", uid, target, pos)
         self._check_elim()
         if self.winner:
@@ -172,6 +174,7 @@ class DaVinCiGame(BaseGame):
                     for r in self.hands[u] if not r["removed"]]
         return {
             "game": self.name, "status": self.phase,
+            "drawn": self._drawn_this_turn, "last_guess": self.last_guess,
             "turn": self.turn, "hands": {str(u): row_list(u) for u in self.hands},
             "dead": self.dead, "draw_left": len(self.draw), "winner_uid": self.winner,
             "label": {str(v): self._label(v) for v in set([-1]) | set(range(DIGITS))},
@@ -181,7 +184,7 @@ class DaVinCiGame(BaseGame):
         if uid not in self.hands:
             return None
         # 自己知道自己所有牌（含暗牌）
-        return {"row": [{"v": r["v"], "open": r["open"]}
+        return {"owner_uid": uid, "row": [{"v": r["v"], "open": r["open"]}
                         for r in self.hands[uid] if not r["removed"]]}
 
     def ended(self):

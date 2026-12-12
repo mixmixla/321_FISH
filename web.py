@@ -136,10 +136,14 @@ def _SERVED_PAGE():
     from boardgames.card_table_web import WEB_JS as card_js, WEB_CSS as card_css
     page = page.replace('/*@@CARD_TABLE_JS@@*/', card_js)
     page = page.replace('@@CARD_TABLE_CSS@@', card_css)
+    from boardgames.nimmt_web import WEB_CSS as nimmt_css, WEB_JS as nimmt_js
+    page = page.replace("/*@@NIMMT_JS@@*/", nimmt_js).replace("@@NIMMT_CSS@@", nimmt_css)
     from boardgames.kaituo_web import WEB_JS as kaituo_js, WEB_CSS as kaituo_css
     page = page.replace("/*@@KAITUO_JS@@*/", kaituo_js).replace("@@KAITUO_CSS@@", kaituo_css)
     from boardgames.othello_web import WEB_CSS as othello_css, WEB_JS as othello_js
     page = page.replace("/*@@OTHELLO_JS@@*/", othello_js).replace("@@OTHELLO_CSS@@", othello_css)
+    from boardgames.davinci_web import WEB_CSS as davinci_css, WEB_JS as davinci_js
+    page = page.replace("/*@@DAVINCI_JS@@*/", davinci_js).replace("@@DAVINCI_CSS@@", davinci_css)
     from boardgames.rail_table_web import WEB_JS as rail_js, WEB_CSS as rail_css
     from games_pkg.tielu import TICKETS as route_tickets
     page = page.replace('/*@@RAIL_JS@@*/', rail_js).replace('@@RAIL_CSS@@', rail_css)
@@ -177,6 +181,8 @@ def _SERVED_PAGE():
     from boardgames.cards_matchpairs_web import WEB_JS as matchpairs_js, WEB_CSS as matchpairs_css
     page = page.replace('/*@@CARDS_MATCHPAIRS@@*/', matchpairs_js)
     page = page.replace('/*@@CARDS_MATCHPAIRS_CSS@@*/', matchpairs_css)
+    from boardgames.liar_web import WEB_CSS as liar_css, WEB_JS as liar_js
+    page = page.replace("/*@@LIAR_JS@@*/", liar_js).replace("/*@@LIAR_CSS@@*/", liar_css)
     from boardgames.spy_web import WEB_JS as spy_js, WEB_CSS as spy_css
     page = page.replace('/*@@SPY_WEB_JS@@*/', spy_js)
     page = page.replace('/*@@SPY_WEB_CSS@@*/', spy_css)
@@ -678,6 +684,7 @@ body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
 .game-appearance [aria-pressed="true"] { color:#fff; background:#345e56; border-color:#345e56; }
 .game-appearance-note { margin:0 0 12px; color:var(--dim); font-size:12px; }
 
+/*@@LIAR_CSS@@*/
 /*@@SPY_WEB_CSS@@*/
 /* Splendor needs more room than the default half-height game pane. */
 #gpanel.fish-deck-room #gmain{max-height:calc(96dvh - 112px);min-height:0}
@@ -807,7 +814,9 @@ body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
 @@CONNECT4_CSS@@
 @@GOMOKU_CSS@@
 @@CARD_TABLE_CSS@@
+@@DAVINCI_CSS@@
 @@RAIL_CSS@@
+@@NIMMT_CSS@@
 @@KAITUO_CSS@@
 @@ARCADE_ORCHARD_CSS@@
 @@ARCADE_YACHT_CSS@@
@@ -4472,6 +4481,10 @@ function renderGamePanel(){
   if(gomokuRoom) updateGomokuRail(lb,st);
   else {lb.innerHTML="";(state.glog||[]).forEach(gLog);}
   const main=$("#gmain"),priv=$("#gpriv");
+  if(gname==="liar" && st.state && (room.status==="playing"||room.status==="ended")){
+    priv.style.display="none";priv.replaceChildren();main.inert=false;
+    GRENDER.liar(main,st.state);return;
+  }
   if(gname==="spy"){
     priv.style.display="none";priv.replaceChildren();main.inert=false;
     SpyWeb.render(main,st);
@@ -4539,6 +4552,7 @@ function gLegalTos(fx,fy){
 /*@@CONNECT4_JS@@*/
 /*@@GOMOKU_ART@@*/
 /*@@CARD_TABLE_JS@@*/
+/*@@LIAR_JS@@*/
 /*@@SPY_WEB_JS@@*/
 /*@@ARCADE_ORCHARD_JS@@*/
 /*@@ARCADE_YACHT_JS@@*/
@@ -4548,7 +4562,9 @@ function gLegalTos(fx,fy){
 /*@@ARCADE_NUMBER_JS@@*/
 const MANOR_ATLASES=JSON.parse("@@MANOR_ATLASES@@");
 const RAIL_TICKET_COUNT=0;  /* 构建期替换为真实票证数量，占位保持 JS 可解析 */
+/*@@DAVINCI_JS@@*/
 /*@@RAIL_JS@@*/
+/*@@NIMMT_JS@@*/
 /*@@KAITUO_JS@@*/
 /*@@MANOR_JS@@*/
 const GRENDER={
@@ -4782,40 +4798,7 @@ const GRENDER={
     if(s.done){const t2=document.createElement("div");t2.style.cssText="margin-top:8px;font-weight:800;font-size:15px";
       t2.textContent=s.winner?"🎉 好人（梅林阵营）获胜！":"🗡️ 坏人阵营获胜！";box.appendChild(t2);}
   },
-  liar(box,s){
-    const me=state.uid, pv=state.gpriv;
-    const isMe=s.turn===me;
-    const d=document.createElement("div");d.style.cssText="padding:4px";
-    const pend=s.pending;
-    const drink=Object.entries(s.drink||{}).map(([u,c])=>esc(gnick(+u))+" 喝了 "+c+"杯").join("　");
-    d.innerHTML="<div class='gsec'>🎲 骗子酒馆 · "+(isMe?"轮到你了":"轮到 "+esc(gnick(s.turn)))+"</div>"
-      +(pend?"<div>🃏 最新：<b>"+esc(gnick(pend.uid))+"</b> 报数 <b>"+pend.claim+"</b>（真值保密）</div>"
-            :"<div>🃏 桌面空，先出牌</div>")
-      +"<div style='margin:6px 0'>"+drink+"</div>"
-      +"<div style='color:var(--dim);font-size:12px'>手牌量："+
-      Object.entries(s.hand_size||{}).map(([u,c])=>esc(gnick(+u))+"×"+c).join("　")+"</div>";
-    box.appendChild(d);
-    if(pv&&pv.hand){
-      const w=document.createElement("div");w.className="gsec";w.innerHTML=roleIcon("liar")+" 你的手牌（选一张并报数，可虚报）";
-      box.appendChild(w);
-      const bar=document.createElement("div");bar.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0";
-      // 每个手牌值一个按钮，点击后进入报数选择
-      const sel=document.createElement("div");sel.className="gsec";
-      pv.hand.forEach(v=>{
-        const b=document.createElement("button");b.className="gbtn";b.textContent=String(v);
-        b.onclick=()=>{ // 选牌后展示报数选项
-          const pre=prompt("报多少？（0~9，可虚报，真实牌面隐藏）",""+v);
-          if(pre==null)return;
-          const claim=parseInt(pre,10);
-          if(isNaN(claim)||claim<0||claim>9){showStatus("报数需 0~9");return;}
-          gameAPI("action",{room_id:state.groom,action:{op:"play",card:v,claim}});};
-        bar.appendChild(b);});
-      box.appendChild(bar);
-      if(isMe&&pend&&pend.uid!==me)box.appendChild(gBtn("💥 挑战上一位",{op:"challenge"}));
-    }
-    if(s.done){const t=document.createElement("div");t.style.cssText="margin-top:8px;font-weight:800;font-size:15px";
-      t.textContent="🏆 "+esc(gnick(s.winner))+" 最后留在桌上获胜！";box.appendChild(t);}
-  },
+  liar(box,s){ LiarTavern.render(box,state.gst); },
   ninja(box,s){
     const me=state.uid, pv=state.gpriv;
     const alive=s.alive||[], hp=s.hp||{};
@@ -5279,77 +5262,8 @@ const GRENDER={
     bar.append(ids,bm,row,be,gBtn("✅ 结束回合",{op:"done"}));box.appendChild(bar);
   },
   yahtzee(box,s){YachtTable.render(box,s);},
-  nimmt(box,s){
-    box.appendChild(gTitle("nimmt","牛头王 · 避牛头"));
-    const d=document.createElement("div");
-    const rowHtml=row=>row.map(c=>vcardHTML({cls:"sm",sym:c,title:String(c)})).join("");
-    d.innerHTML="<div style='font-size:11px;color:var(--dim)'>第 "+s.round+"/10 轮 · "
-      +Object.entries(s.bulls||{}).map(([u,v])=>esc(gnick(+u))+"🐂"+v).join("　")+"</div>"
-      +"<div class='gsec'>桌面 4 列</div>"
-      +[0,1,2,3].map((i,ix)=>"<div style='font-size:11px'>第"+(ix+1)+"列："+(s.table[ix]?rowHtml(s.table[ix]):"")+"</div>").join("");
-    box.appendChild(d);
-    const p=state.gpriv;
-    if(p&&p.hand){
-      const w=document.createElement("div");w.style.cssText="margin-top:6px";
-      const hd=document.createElement("div");hd.className="gsec";hd.textContent="我的手牌（选一张打出）";
-      w.appendChild(hd);
-      const picked=Object.keys(s.chosen||{}).includes(String(state.uid));
-      p.hand.forEach(c=>{
-        const o={cls:picked?"":"click",sym:c,cor:c,title:(picked?"已暗选 ":"打出 ")+c};
-        if(!picked)o.click=()=>gameAPI("action",{room_id:state.groom,action:{op:"choose",card:c}});
-        w.appendChild(mkCard(o));});
-      box.appendChild(w);
-      if(picked)
-        box.appendChild(Object.assign(document.createElement("div"),
-          {style:"color:var(--dim);font-size:12px;margin-top:4px",textContent:"✅ 本赛季已暗选"}));
-    }
-  },
-  davinci(box,s){
-    box.appendChild(gTitle("davinci","达芬奇密码 · 猜牌淘汰"));
-    const label=s.label||{};
-    const lv=v=>label[v]!=null?label[v]:v;
-    const w=document.createElement("div");w.style.cssText="font-size:12px;line-height:22px";
-    const rows=(s.dead||[]).map(u=>"<div style='color:var(--dim)'>💀 "+esc(gnick(u))+" 出局</div>").join("");
-    w.innerHTML="<div class='gsec'>牌堆剩 "+s.draw_left+" 张</div>"
-      +Object.keys(s.hands||{}).map(u=>{
-        const tiles=(s.hands[u]||[]).map(t=>t.open
-          ?vcardHTML({cls:"sm blk",sym:lv(t.v),title:"公开 "+lv(t.v)})
-          :vcardHTML({cls:"sm back",sym:"?",title:"暗牌"})).join("");
-        return "<div style='display:flex;gap:6px;align-items:center'><span style='min-width:64px;color:var(--dim)'>"+esc(gnick(+u))+":</span><span>"+tiles+"</span></div>";
-      }).join("")+rows;
-    box.appendChild(w);
-    const me=state.uid, mine=(s.hands||{})[me]||[];
-    const myrow=(state.gpriv&&state.gpriv.row)||mine;
-    if(myrow.length){
-      const r=document.createElement("div");r.style.cssText="margin-top:4px";
-      r.innerHTML="<span style='font-size:11px;color:var(--dim)'>我的手牌：</span>"
-        +myrow.map((t,i)=>vcardHTML({cls:"sm"+((t.open&&t.v!=null)?" blk":" back"),
-          cor:i,sym:((t.open&&t.v!=null)?lv(t.v):"?"),title:"第"+(i+1)+"位"})).join("");
-      box.appendChild(r);}
-    const bar=document.createElement("div");bar.style.cssText="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px";
-    if(s.turn===me&&!s.winner_uid){
-      bar.appendChild(gBtn("摸明牌",{op:"draw",open:true}));
-      bar.appendChild(gBtn("摸暗牌",{op:"draw",open:false}));
-      bar.appendChild(Object.assign(document.createElement("span"),{textContent:" 猜:"}));
-      const ts=document.createElement("select");
-      Object.keys(s.hands||{}).forEach(u=>{if(+u!==me)ts.appendChild(Object.assign(document.createElement("option"),{value:u,textContent:gnick(+u)}))});
-      const ps=document.createElement("select");
-      let maxInst=0;Object.keys(s.hands||{}).forEach(u=>maxInst=Math.max(maxInst,(s.hands[u]||[]).length));
-      for(let i=0;i<maxInst;i++)ps.appendChild(Object.assign(document.createElement("option"),{value:i,textContent:"第"+(i+1)+"位"}));
-      const vs=document.createElement("select");
-      for(let v=0;v<=11;v++)vs.appendChild(Object.assign(document.createElement("option"),{value:v,textContent:"数字"+v}));
-      vs.appendChild(Object.assign(document.createElement("option"),{value:"black",textContent:"黑牌"}));
-      const gb=document.createElement("button");gb.className="gbtn";gb.textContent="🎯 猜";
-      gb.onclick=()=>{const v=vs.value;gameAPI("action",{room_id:state.groom,
-        action:{op:"guess",target:+ts.value,pos:+ps.value,val:isNaN(+v)?v:+v}})};
-      bar.append(ts,ps,vs,gb);
-    }else if(s.winner_uid){
-      bar.appendChild(document.createTextNode("🏁 对局结束"));
-    }else{
-      bar.appendChild(document.createTextNode("⏳ 等待 "+esc(gnick(s.turn))));
-    }
-    box.appendChild(bar);
-  },
+  nimmt(box,s){NimmtTable.render(box,s);},
+  davinci(box,s){DaVinciTable.render(box,s);},
   kalah(box,s){
     box.appendChild(gTitle("kalah","非洲播棋 · 多子者胜"));
     const c=s.cells||[],A=s.p0,B=s.p1,st=s.stores||{};

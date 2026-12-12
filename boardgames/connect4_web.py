@@ -17,18 +17,37 @@ WEB_CSS = r"""
 .c4-slot .disc-piece{width:82%}
 .c4-slot.last .disc-piece::after{content:"";position:absolute;width:12%;height:12%;background:#fff5d5;left:44%;top:44%;border-radius:50%}
 .c4-slot.line .disc-piece{outline:3px solid #fff6c7;outline-offset:-4px}
-body[data-game-appearance="anime"] .connect4-table{--paper:#fbc98e;--ink:#292642;--metal:#ae5334;--timber:repeating-linear-gradient(110deg,#fce1a2 0 12px,#ffce83 12px 24px);border:2px solid #292642;background:repeating-linear-gradient(125deg,#ffebc4 0 8px,#ffdfac 8px 10px)}
+/* Night festival. Gold-ringed drum faces, lanterns above the live lanes and ripples in indigo. */
+body[data-game-appearance="anime"] .connect4-table{--paper:#fbc98e;--ink:#292642;--metal:#ae5334;
+  --timber:radial-gradient(ellipse 16px 12px at 50% 100%,transparent 42%,#7891bd3d 45% 51%,transparent 55% 81%,#7891bd3d 84% 90%,transparent 94%) 0 0/28px 14px,
+    linear-gradient(#292249,#384f80 70%,#2d2b5c);
+  border:2px solid #292642;background:radial-gradient(#b164393d .6px,transparent .9px) 0 0/4px 4px,#ffebc4}
 body[data-game-appearance="anime"] .connect4-table .disc-field{border-color:#292642;box-shadow:0 4px #a64435}
-body[data-game-appearance="anime"] #gmain .c4-lane{border-color:#3c2e51;background:#726aac33}
-body[data-game-appearance="anime"] #gmain .c4-lane:enabled:is(:hover,:focus-visible){background:#fff8}
-body[data-game-appearance="anime"] .connect4-table .disc-piece{border:2px solid #352540;box-shadow:1px 2px #352540}
-body[data-game-appearance="anime"] .connect4-table [data-color="1"]{--piece:linear-gradient(135deg,#ff8462 46%,#ec5542 47%)}
-body[data-game-appearance="anime"] .connect4-table [data-color="2"]{--piece:linear-gradient(135deg,#ffe184 46%,#ffb442 47%)}
+body[data-game-appearance="anime"] #gmain .c4-lane{border-color:#cab3f330;background:transparent;grid-template-rows:34px repeat(6,1fr)}
+body[data-game-appearance="anime"] #gmain .c4-lane:enabled:is(:hover,:focus-visible){background:#ffce622b;outline-color:#fff8ca}
+body[data-game-appearance="anime"] .c4-inlet{position:relative;width:23px;height:26px;border:1.5px solid #281b38;border-radius:42%;
+  background:repeating-linear-gradient(0deg,#e4523600 0 4px,#e4523659 4px 5px),radial-gradient(#fff1b2 20%,#ffbd79 55%,#e95333 80%);
+  box-shadow:0 0 11px #ff967354}
+body[data-game-appearance="anime"] .c4-inlet::before{content:"";position:absolute;top:-3px;left:20%;width:60%;height:3px;background:#dc6632;box-shadow:0 27px #dc6632,0 28px #1e172c}
+body[data-game-appearance="anime"] .c4-inlet::after{border:6px solid transparent;border-top:8px solid #792124;transform:translateY(4px)}
+body[data-game-appearance="anime"] .c4-lane:disabled .c4-inlet{opacity:.45;box-shadow:none}
+body[data-game-appearance="anime"] .c4-slot::before{background:#17162f;border:1px solid #7773a4;box-shadow:0 1px #8879ad,inset 0 3px #0e0b25}
+body[data-game-appearance="anime"] .c4-slot.target::after{width:42%;height:42%;border-color:#ffdf9c;background:#ffb15733;box-shadow:0 0 8px #ffb0717a}
+body[data-game-appearance="anime"] .connect4-table .disc-piece{border:2px solid #291834;box-shadow:1px 2px #251830,inset 0 0 0 1px #ffe8b1}
+body[data-game-appearance="anime"] .connect4-table [data-color="1"]{--piece:linear-gradient(135deg,#ff7659 34%,#dd313a 35%)}
+body[data-game-appearance="anime"] .connect4-table [data-color="2"]{--piece:linear-gradient(135deg,#ffec97 34%,#ffb442 35%)}
+body[data-game-appearance="anime"] .connect4-table .disc-piece::before{inset:14%;border:0;box-shadow:none;transform:none;
+  background:radial-gradient(circle,#e24341 12%,#fff3d6 15%);
+  clip-path:polygon(50% 8%,58% 0,66% 13%,65% 29%,80% 20%,96% 22%,91% 35%,100% 39%,87% 52%,73% 55%,86% 67%,87% 84%,74% 82%,72% 96%,56% 86%,50% 72%,44% 86%,28% 96%,26% 82%,13% 84%,14% 67%,27% 55%,13% 52%,0 39%,9% 35%,4% 22%,20% 20%,35% 29%,34% 13%,42% 0)}
+body[data-game-appearance="anime"] .connect4-table [data-color="2"]::before{background:radial-gradient(circle,#fff1b4 12%,#823b21 15%);clip-path:polygon(50% 0,64% 35%,100% 50%,64% 65%,50% 100%,36% 65%,0 50%,36% 35%)}
+body[data-game-appearance="anime"] .c4-slot.last .disc-piece::after{inset:-4px;width:auto;height:auto;background:none;border:2px solid #fffbe5}
+body[data-game-appearance="anime"] .c4-slot.line .disc-piece{outline:3px solid #fff5a2;outline-offset:0;box-shadow:0 0 14px 3px #ffe45d}
 """
 WEB_JS = r"""
 const renderConnect4=DiscTable.renderer({
   colors:["红方","金方"],
-  help:"点列口或列内筹码投子。小圆环是可落位置，连成四枚获胜。↶ 悔棋，½ 求和，⚑ 认输。",
+  prompt:"点列投子",
+  help:"点列口或列内任意位置投子。圆环标出落点，横、竖或斜向连成四枚获胜。求和须经对手同意。",
   counts:s=>[1,2].map(n=>s.board.flat().filter(v=>v===n).length),
   build(v){
     v.lanes=[];v.slots=[];

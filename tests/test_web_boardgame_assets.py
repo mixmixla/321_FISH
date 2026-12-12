@@ -42,8 +42,14 @@ def test_panel_css_and_renderers_use_bitmaps():
         assert mark in html, mark
     # The complete Gem City table is mounted in the real page and loads art by URL.
     assert "gemcity(box,s){CardTableWeb.gemcity(box,s);}" in html
-    for filename in ("gemcity-tier1.webp", "gemcity-tier2.webp", "gemcity-tier3.webp", "gemcity-jewels.webp"):
-        assert filename in html
+    # Current atlases use the tier as a runtime suffix, plus one two-card insert.
+    from boardgames.gallery import read_resource
+    for prefix in ("gemcity-plain-v3-", "gemcity-night-market-"):
+        assert f"art('{prefix}'+tier+'.webp',card.art,4,5,title)" in html
+        for tier in (1, 2, 3):
+            assert read_resource(f"{prefix}{tier}.webp")[1] == "image/webp"
+    assert "art('gemcity-plain-ruby-shop.webp',card.art-10,2,1,title)" in html
+    assert "gemcity-night-market-cover.webp" in html
     assert 'BG["azul_tile_' in html
     # 动作契约不回归
     assert '{op:"take"' in html and '{op:"place"' in html and '{op:"floor"' in html
@@ -61,7 +67,9 @@ def test_bg_img_fragment_survives_single_quoted_style_attribute():
     # 若片段内含单引号（旧写法 background:url('...')），首个 ' 会提前闭合 style 属性，
     # 导致位图不显示、后续声明（如 display:grid）丢失、DOM 结构损坏。
     html = web._SERVED_PAGE().decode("utf-8")
-    assert "background:url('" not in html
+    # Stylesheets may quote URLs. Restrict this check to inline markup and scripts.
+    without_styles = re.sub(r"<style[^>]*>.*?</style>", "", html, flags=re.S | re.I)
+    assert "background:url('" not in without_styles
     m = re.search(r"function bgImg\(key,extra\)\{[^\n]*\}", html)
     assert m, "bgImg definition not found"
     fragment_src = m.group(0)
@@ -119,7 +127,10 @@ def test_web_has_enlarge_button_and_azul_drag_wiring():
     """网页端：对局面板可一键放大；花砖支持拖拽取砖（不再只靠下拉框）。"""
     html = web._SERVED_PAGE().decode("utf-8")
     assert "state.gfull" in html and "card.full" in html
-    assert "⛶ 放大" in html and "⛶ 还原" in html
+    assert 'state.gfull?"restore":"expand"' in html
+    assert 'state.gfull?"还原":"放大"' in html and 'resizeLabel+"对局窗口"' in html
+    assert 'button.setAttribute("aria-label",description)' in html
+    assert 'card.classList.toggle("full",!!state.gfull)' in html
     from boardgames.azul import web as azweb
     js = azweb.WEB_JS
     for mark in ("data-azsrc", "data-azdrop", "pointerdown", "pointerup",
@@ -134,10 +145,16 @@ def test_web_has_enlarge_button_and_azul_drag_wiring():
 def test_gomoku_web_renderer_gates_input_and_shows_coordinates():
     """五子棋网页端：只在自己回合点空点落子，并显示 A~O / 1~15 坐标。"""
     html = web._SERVED_PAGE().decode("utf-8")
-    assert "gomoku(box,s){" in html
-    assert "s.turn_uid===state.uid" in html          # 只在自己回合可点
-    assert "s.board[y][x])return" in html           # 已有棋子的点不提交
-    assert "String.fromCharCode(65+i)" in html      # 列坐标 A~O
+    assert "gomoku: renderGomoku," in html and "gomoku_solo: renderGomoku," in html
+    renderer = html.split("return function renderGomoku(box,s) {", 1)[1]
+    assert "const mine=!ended && s.turn_uid===state.uid" in renderer
+    assert "const v=s.board[y][x]" in renderer
+    assert 'button.setAttribute("aria-disabled",String(!mine || !!v))' in renderer
+    gate = 'if (!target || !mine || target.getAttribute("aria-disabled")==="true") return;'
+    assert renderer.index(gate) < renderer.index('gameAPI("action"')
+    assert "String.fromCharCode(65+x)" in renderer and "ref=col+(y+1)" in renderer
+    assert 'element("small","gmk-axis col",col)' in renderer
+    assert 'element("small","gmk-axis row",String(y+1))' in renderer
 
 
 def test_subset_no_longer_serves_legacy_azul_keys():

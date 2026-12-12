@@ -294,17 +294,27 @@ const CardTableWeb = (() => {
       }
       bankNodes.push({button,color});bankRow.appendChild(button);
     }
-    const patronsSection=node('section','ct-patrons-section');patronsSection.appendChild(node('h3','ct-section-title','贵宾'));
+    // Heraldry denotes the patron, never an extra gem or a discount.
+    const seals=[
+      '<path fill="currentColor" stroke="none" d="M2 3l9 7 3-3 4 1 2 3-4-1-1 6 3 4-6-2-4 3 1-6-6-4 5 1-5-5 5 2z"/><path d="m16 6 6-4-3 6"/>',
+      '<path d="M2 9Q12-1 22 9L12 21zM8 6l4 15 4-15M5 14q7-6 14 0"/>',
+      '<circle cx="12" cy="12" r="9"/><path d="m17 6-3 8-7 4 3-8zM10 10l4 4"/>',
+      '<path d="M12 3v17m-5 1h10M3 7l9-2 9 2M5 7l-4 8h8zm14 0-4 8h8zM2 15q3 5 6 0m8 0q3 5 6 0"/>',
+      '<path d="M13 10 4 21l-2-2L12 9M8 5q4-5 10 1l4 4-4 4-4-5z"/>'
+    ];
+    const patronsSection=node('section','ct-patrons-section');patronsSection.appendChild(node('h3','ct-section-title','贵宾 · 永久折扣门槛'));
     const patronsRow=node('div','ct-patrons');patronsSection.appendChild(patronsRow);table.appendChild(patronsSection);
     (s.nobles||[]).forEach((threshold,index)=>{
       const title=(s.noble_titles||[])[index]||('贵宾 '+(index+1));
       const card=node('article','ct-patron'),image=node('div','ct-art ct-patron-seal');
-      const sealColor=gemColors[(Number((s.noble_art||[])[index])||index)%gemColors.length]||'d';
-      image.appendChild(jewel(sealColor,mode));
+      const seal=(s.noble_art||[])[index];
+      if(Number.isInteger(seal)&&seals[seal])image.appendChild(glyph(seals[seal]));
+      else image.appendChild(glyph('<path d="M2 6l5 4 5-7 5 7 5-4-3 12H5zM5 15h14"/>'));
       const points=node('b','ct-patron-points',String(Number.isFinite(s.noble_points)?s.noble_points:3));
       image.append(points,node('strong','ct-card-name',title));
       card.append(image,gemCost(threshold));
       card.title=title+' · 永久折扣门槛';
+      card.setAttribute('aria-label',title+' · '+points.textContent+' 声望 · 永久折扣门槛');
       card.classList.toggle('ct-patron-ready',mine&&Object.entries(threshold).every(([c,n])=>(disc[c]||0)>=n));
       patronsRow.appendChild(card);
     });
@@ -373,6 +383,16 @@ const CardTableWeb = (() => {
       mark.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
       return mark;
     }
+    icon(cancel,'取消选择');
+    cancel.appendChild(glyph('<path d="M6 6l12 12M18 6 6 18"/>'));
+    function showTake(button,colors){
+      const names=colors.map(c=>gemNames[c]).join('、');
+      const label=button===double?'取同色 2 颗 · '+gemNames[colors[0]]+' · 库存至少 4 颗':'取 '+colors.length+' 颗筹码 · '+names;
+      icon(button,label);
+      for(const c of new Set(colors))button.appendChild(jewel(c));
+      if(button===double||colors.length===1)button.appendChild(node('b','','×'+colors.length));
+      button.appendChild(glyph('<path d="M12 2v12m-5-5 5 5 5-5M3 13v7h18v-7"/>'));
+    }
     icon(view,'放大赏卡');
     view.appendChild(glyph('<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/>'));
     function showCardActions(card,pick){
@@ -390,8 +410,6 @@ const CardTableWeb = (() => {
         return tile;
       }
       buy.append(chips,glyph('<path d="M3 12h17m-6-6 6 6-6 6"/>'),miniature());
-      icon(cancel,'取消选择');
-      cancel.appendChild(glyph('<path d="M6 6l12 12M18 6 6 18"/>'));
       if(pick.kind==='market'){
         const full=reserved.length>=3,gold=!full&&bank.g>0;
         icon(reserve,full?'保留已满':'保留所选',full?'保留已满':gold?'保留所选 · 获得 1 金':'保留所选');
@@ -407,15 +425,17 @@ const CardTableWeb = (() => {
       notice.textContent=move.message||(move.busy?'正在提交这一手…':card?
         (pick.kind==='reserved'?'保留卡 · ':'已选 · ')+cardName(card,card.tier||pick.tier)
           +' · '+(Number(card.pts)||0)+' 声望'+(myTurn?(afford(card)?' · 可购买':' · 筹码不足'):' · 等待本人回合'):
-        coins.length?'已选 '+coins.map(c=>gemNames[c]).join('、')+' · 确认后取 '+coins.length+' 颗':
+        coins.length?'已选 '+coins.map(c=>gemNames[c]).join('、')+(coins.length===1?' · 库存满 4 可取同色 2 颗':' · 确认后取 '+coins.length+' 颗'):
         myTurn?(anime?'点选货架上的牌或柜台筹码，再确认。':'点选发展卡或公共筹码，再确认。'):
         mine?'等待本人回合 · 可浏览卡牌和藏册':'观战中 · 仅展示公开牌桌');
       buy.hidden=!card;buy.disabled=!can||!card||!afford(card);
       reserve.hidden=!card||pick.kind!=='market';reserve.disabled=!can||reserved.length>=3;
       controls.classList.toggle('ct-card-tools',!!card);
       if(card)showCardActions(card,pick);
-      else cancel.textContent='取消选择';
-      take.hidden=!coins.length;take.disabled=!can;take.textContent='取 '+coins.length+' 颗筹码';
+      controls.classList.toggle('ct-coin-tools',coins.length>0);
+      if(coins.length)showTake(take,coins);
+      if(coins.length===1)showTake(double,[coins[0],coins[0]]);
+      take.hidden=!coins.length;take.disabled=!can;
       double.hidden=coins.length!==1;double.disabled=!can||!coins.length||(bank[coins[0]]||0)<4;
       cancel.hidden=!card&&!coins.length;cancel.disabled=move.busy;
       view.hidden=!card;view.disabled=move.busy;
@@ -609,16 +629,16 @@ button.ct-face:enabled{cursor:pointer}.ct-affordable{border:2px solid #207965}
   outline:2px solid var(--ct-accent);outline-offset:2px;
 }
 .ct-patrons-section{grid-area:patrons;min-width:0}
-.ct-gemcity .ct-patrons{gap:4px;margin-top:6px}
+.ct-gemcity .ct-patrons{gap:2px;margin-top:6px}
 .ct-gemcity .ct-patron{
-  position:relative;background:var(--ct-card);color:var(--ct-ink);border:1px solid var(--ct-card-edge);border-radius:4px;
+  position:relative;container-type:inline-size;background:var(--ct-card);color:var(--ct-ink);border:1px solid var(--ct-card-edge);border-radius:4px;
 }
 .ct-gemcity .ct-patron-ready{outline:2px solid var(--ct-accent)}
 .ct-gemcity .ct-patron-seal{
-  display:grid;place-items:center;aspect-ratio:1.52;min-height:24px;background:var(--ct-seal);color:var(--ct-ink);
+  display:grid;place-items:center;aspect-ratio:auto;min-height:43px;background:var(--ct-seal);color:var(--ct-accent);gap:1px;padding:3px 0;
 }
-.ct-patron-seal .ct-cut{width:20px;height:20px}
-.ct-gemcity .ct-patron .ct-card-name{display:none}
+.ct-patron-seal .ct-tool-symbol{margin-left:9px}
+.ct-gemcity .ct-patron .ct-card-name{font-size:clamp(8px,19.7cqw,10px);padding:0;color:var(--ct-ink);text-align:center}
 .ct-patron-points{position:absolute;left:3px;top:2px;font:700 15px/1 Georgia,serif}
 .ct-gemcity .ct-patron>.ct-jewel-cost{display:flex;justify-content:center;gap:1px;min-height:16px;padding:3px 1px}
 .ct-gemcity .ct-patron .ct-price-coin{width:13px;height:13px}
@@ -641,7 +661,31 @@ button.ct-face:enabled{cursor:pointer}.ct-affordable{border:2px solid #207965}
 .ct-gemcity .ct-gem-actions .gbtn:disabled{opacity:.55;cursor:default}
 .ct-gem-actions [hidden]{display:none}
 
-/* Selected development only. The bank keeps its take / double controls. */
+/* Keep the chip tray off the price column, even as the game log grows. */
+@media(min-width:761px){
+  .ct-gemcity:has(.ct-coin-tools){
+    grid-template-areas:"top top" "market bank" "market actions" "market reserve" "market patrons" "players players";
+    grid-template-rows:auto auto auto auto 1fr auto;
+  }
+  .ct-gemcity .ct-coin-tools{position:relative;inset:auto;padding:6px}
+  .ct-gemcity .ct-coin-tools .ct-receipt{font-size:11px}
+}
+.ct-gemcity .ct-coin-tools .ct-slime-receipt{display:none}
+.ct-gemcity .ct-coin-tools .ct-gem-actions .gbtn:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;min-height:46px;min-width:44px;
+  gap:3px;flex:1 0 auto;padding-inline:4px;touch-action:manipulation;
+}
+.ct-gemcity .ct-coin-tools .ct-gem-actions .ct-confirm-cancel:not([hidden]){
+  flex:none;border-radius:50%;width:44px;min-height:44px;background:transparent;
+}
+.ct-gemcity .ct-coin-tools .ct-gem-actions .ct-cut{
+  width:22px;height:22px;padding:2px;border-radius:50%;border:1px solid var(--ct-line);
+  background:var(--ct-coin-paper);box-sizing:border-box;box-shadow:0 2px 0 var(--ct-line);
+}
+.ct-gemcity .ct-coin-tools .ct-gem-actions b{font-size:14px}
+.ct-gemcity .ct-coin-tools .ct-confirm-double:enabled{background:var(--ct-chosen);border-color:var(--ct-accent)}
+.ct-gemcity .ct-coin-tools .ct-gem-actions .gbtn:enabled:active{transform:translateY(2px)}
+
 .ct-gemcity .ct-card-tools{top:4px;bottom:5px}
 .ct-gemcity .ct-card-tools .ct-gem-actions{align-items:center;gap:5px}
 .ct-gemcity .ct-card-tools .ct-gem-actions .gbtn:not([hidden]){
@@ -725,7 +769,13 @@ button.ct-face:enabled{cursor:pointer}.ct-affordable{border:2px solid #207965}
 .ct-card-inspector[hidden]{display:none}
 .ct-inspect-body{display:grid;gap:8px;width:min(76vw,295px,52dvh);max-height:88dvh;overflow:auto}
 .ct-inspect-close{justify-self:center}
-.ct-gemcity .ct-inspect-card .ct-card-name{font-size:16px}
+.ct-gemcity .gbtn:is(.ct-inspect-close,.ct-album-back){
+  min-height:44px;background:var(--ct-accent);border:1px solid var(--ct-line);color:white;
+}
+.ct-gemcity .ct-album summary{line-height:28px}
+.ct-gemcity :is(.ct-inspect-card,.ct-album-view) .ct-development .ct-card-name{font-size:16px}
+.ct-gemcity :is(.ct-inspect-card,.ct-album-view) .ct-development .ct-points{font-size:26px}
+.ct-gemcity :is(.ct-inspect-card,.ct-album-view) .ct-development .ct-jewel-cost{align-self:center}
 .ct-gemcity .ct-inspect-card .ct-price-coin{width:27px;height:27px}
 .ct-gemcity .ct-inspect-card .ct-price-coin b{font-size:16px}
 .ct-gemcity .ct-inspect-card .ct-discount .ct-cut{width:36px;height:36px}
@@ -906,17 +956,24 @@ button.ct-face:enabled{cursor:pointer}.ct-affordable{border:2px solid #207965}
   .ct-gemcity .ct-card-head{inset:2px 2px auto}
   .ct-gemcity .ct-discount{padding:1px}
   .ct-gemcity .ct-discount .ct-cut{width:15px;height:15px}
-  .ct-gemcity .ct-development .ct-card-name{font-size:9px}
+  .ct-gemcity .ct-development .ct-card-name{font-size:clamp(9px,2.6vw,11px)}
   .ct-gemcity .ct-market .ct-card-caption{padding:3px 0;gap:2px}
   .ct-gemcity .ct-market .ct-jewel-cost{gap:1px;padding-inline:2px;min-height:13px}
-  .ct-gemcity .ct-market .ct-price-coin,.ct-gemcity .ct-market .ct-free{width:12px;height:12px}
-  .ct-gemcity .ct-market .ct-price-coin b{font-size:10px}
+  .ct-gemcity .ct-market .ct-price-coin,.ct-gemcity .ct-market .ct-free{width:15px;height:15px}
+  .ct-gemcity .ct-market .ct-price-coin b{font-size:11px}
   .ct-gemcity .ct-card-empty{min-height:62px}
   .ct-card-mark{min-width:14px;min-height:14px;font-size:9px}
   .ct-gemcity .ct-reserved-grid{grid-template-columns:repeat(3,minmax(0,92px));gap:6px}
   .ct-gemcity .ct-gem-tools{padding:5px 6px}
   .ct-gemcity .ct-gem-actions .gbtn{min-height:44px;font-size:11px;padding-inline:7px}
   .ct-gem-notice{font-size:11px}
+  .ct-gemcity .ct-coin-tools{
+    grid-area:top;top:0;bottom:auto;align-self:end;display:grid;align-content:center;
+    grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;padding:3px;
+  }
+  .ct-gemcity .ct-coin-tools .ct-gem-actions{margin-top:0}
+  .ct-gem-anime:has(.ct-coin-tools) .ct-gem-brand{transform:translateY(-13px)}
+  .ct-gem-anime .ct-coin-tools .ct-receipt{border-bottom:0;padding-bottom:0}
   .ct-player{flex-basis:142px}
   .ct-wallet-item .ct-cut{width:13px;height:13px}
   .ct-gemcity .ct-patron-seal{max-height:43px}

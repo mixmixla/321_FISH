@@ -16,29 +16,115 @@ WEB_JS = r"""
     b.disabled=!on;if(on)b.onclick=on;
     return b;
   }
-  // Public backs depend only on theme and the public phase. No role-coded variations.
-  function back(magic,day){
+  // Both decks are indexed solely by public seat. The eight pigments pair with
+  // six different silhouettes, so even a full 16-place table has distinct backs.
+  const villagePaint=[
+    ["#aa402d","#eb8650"],["#215a65","#68b4aa"],["#784567","#c47e92"],["#385187","#85aad0"],
+    ["#87472b","#d79745"],["#42644f","#95b670"],["#633f75","#a995d2"],["#803746","#e77684"]
+  ];
+  const festivalPaint=[
+    ["#992753","#ed5984"],["#165069","#34b9bb"],["#593481","#9872e2"],["#9c381f","#f78739"],
+    ["#273c89","#5a8ee5"],["#6f295d","#dc62ac"],["#28563a","#7bbe68"],["#793d34","#e7a34f"]
+  ];
+  function skyArt(day,festival){
+    const sky=day?(festival?"#ffb697":"#88cbd6"):(festival?"#483367":"#162947");
+    const glow=day?"#fff8da":"#ffe9a8";
+    return '<path fill="'+sky+'" d="M0 0H108V80H0Z"/>'+
+      '<circle fill="'+glow+'" opacity=".16" cx="76" cy="20" r="20"/>'+
+      (day?'<circle fill="'+glow+'" cx="76" cy="20" r="12"/>':
+      '<path fill="'+glow+'" d="M80 7A13 13 0 1 0 89 27Q70 29 80 7Z"/>'+
+      '<path fill="#fff6c9" d="M37 4L38 8L42 9L38 10L37 14L36 10L32 9L36 8ZM96 14L97 18L101 19L97 20L96 24L95 20L91 19L95 18Z"/>'+
+      '<g fill="#fbe5b1"><circle cx="50" cy="5" r="1"/><circle cx="59" cy="14" r="1.4"/><circle cx="27" cy="24" r="1"/></g>');
+  }
+  function village(place,day){
+    const [shade,roof]=villagePaint[place%villagePaint.length];
+    const trees=day?["#439184","#245850"]:["#31556b","#102633"];
+    const timber="#462b2a",lamp=day?"#abdbda":"#ffdc69";
+    const pane=(x,y)=>'<g transform="translate('+x+' '+y+')"><rect width="9" height="11" rx="1" fill="'+lamp+
+      '" stroke="'+timber+'" stroke-width="1.5"/><path d="M4.5 0V11M0 5H9" stroke="'+timber+'"/></g>';
+    const home=(x,y,scale,kind)=>{
+      const [ridge,eaves,trim]=[
+        ['M-29 0L0-26L29 0','L24 3L0-16L-24 3Z','M-23-2L0-21L23-2'],
+        ['M-30 2L-15-19H15L30 2','L21 4H-21Z','M-24-1L-13-16H13L24-1M-17-7H17'],
+        ['M-27 3L-19-17L0-27L19-17L27 3','L20 2L0-15L-20 2Z','M-23-1L-16-15L0-23L16-15L23-1'],
+        ['M-30 2Q-18-24 0-24Q18-24 30 2','L22 5L0-10L-22 5Z','M-25-1Q0-41 25-1']
+      ][kind];
+      return '<g transform="translate('+x+' '+y+') scale('+scale+')" stroke="'+timber+'" stroke-width="1.6">'+
+        '<path fill="#c98055" d="M-22 22V-1L0-19L22-1V22Z"/>'+
+        '<path fill="#f0b278" stroke="none" d="M-20 3L0-12L20 3V21H-20Z"/>'+
+        '<path fill="#98614b" d="M-17-9V-23H-10V-9Z"/><path stroke="#f4d6ae" stroke-width="3" d="M-19-23H-8"/>'+
+        '<path fill="'+shade+'" d="'+ridge+eaves+'"/>'+
+        '<path fill="none" stroke="'+roof+'" stroke-width="3" d="'+trim+'"/>'+
+        '<path stroke="#ffe0a8" stroke-width="2" fill="none" d="'+ridge+'"/>'+
+        '<path d="M-22 20H22M-19 2V21M19 2V21" fill="none"/>'+
+        '<path fill="'+shade+'" d="M-5 22V10Q0 4 5 10V22Z"/><circle cx="2" cy="15" r="1" fill="#ffc973" stroke="none"/>'+
+        pane(-16,6)+pane(7,6)+'<circle cy="-4" r="4" fill="'+lamp+'"/><path d="M-3-4H3M0-7V-1" stroke-width="1"/></g>';
+    };
+    const scenes=[
+      ()=>home(54,44,1.12,0),
+      ()=>home(67,46,1,1)+home(33,54,.72,0),
+      ()=>home(54,37,1,2)+home(54,56,.66,1),
+      ()=>home(54,42,1.2,3),
+      ()=>home(54,38,1,0)+home(30,56,.59,1)+home(78,56,.59,1),
+      ()=>home(39,44,1.05,2)+home(72,54,.69,3)
+    ];
+    const paths=['M48 69H60L70 80H38Z','M62 68H72L63 80H40Z','M51 70H57L68 80H39Z',
+      'M48 68H60L70 80H38Z','M49 60H59L68 80H40Z','M34 67H44L61 80H35Z'];
+    return '<path fill="'+trees[0]+'" d="M0 43L16 28L29 43L45 25L67 48L88 28L108 39V80H0Z"/>'+
+      '<path fill="'+trees[1]+'" d="M0 43L10 24L20 48H15L25 66H0ZM81 66L94 43H89L99 22L108 45V80H0V65Q52 53 108 65Z"/>'+
+      '<path fill="'+(day?"#57966a":"#223d49")+'" d="M0 65Q21 59 63 64Q85 58 108 67V80H0Z"/>'+
+      '<path fill="#e1b872" d="'+paths[place%paths.length]+'"/>'+
+      scenes[place%scenes.length]()+
+      '<path d="M3 72L10 68M16 74L21 71M87 74L93 71M96 70L100 68" stroke="#edc075" stroke-width="2"/>';
+  }
+  function festival(place,day){
+    const [ink,paint]=festivalPaint[place%festivalPaint.length];
+    const cream="#fff4df",gold="#ffcd61",night="#302343";
+    const faces=[
+      'M55 74Q25 66 25 43L20 13Q37 16 45 23Q55 20 65 23Q73 16 90 13L85 43Q85 66 55 74Z',
+      'M55 74Q26 67 23 47Q12 30 30 19L42 25Q55 19 68 25L80 19Q98 30 87 47Q84 67 55 74Z',
+      'M55 74L34 64L21 45L32 9L46 24H64L78 9L89 45L76 64Z',
+      'M55 74Q30 71 21 48L30 37L23 20L41 25Q55 13 69 25L87 20L80 37L89 48Q80 71 55 74Z',
+      'M55 74Q27 66 23 50L19 24L36 29L43 17Q55 22 67 17L74 29L91 24L87 50Q83 66 55 74Z',
+      'M55 74L28 60L33 51L20 37L27 14L43 25Q55 18 67 25L83 14L90 37L77 51L82 60Z'
+    ];
+    const motifs=[
+      'M55 22L64 33L55 42L46 33Z',
+      'M55 42Q35 27 47 24Q54 23 55 29Q56 23 63 24Q75 27 55 42Z',
+      'M39 23L55 30L71 23L55 42Z',
+      'M55 20L60 29L69 32L60 35L55 43L50 35L41 32L50 29Z',
+      'M43 25Q55 42 67 25L63 38L55 43L47 38Z',
+      'M55 42Q30 24 55 22Q80 24 55 42Z'
+    ];
+    const half=[
+      'M26 21L42 28L31 34ZM30 37L43 39L37 34ZM30 53L45 59L40 62Z',
+      'M26 29Q42 23 41 34L26 37ZM27 52L44 54Q40 62 27 52Z',
+      'M30 21L41 32L27 37ZM31 51L45 58L39 62ZM31 56L36 61L29 59Z',
+      'M28 25L44 28L38 35ZM30 51Q34 61 46 55Q39 66 30 51Z',
+      'M25 30L42 33L34 39ZM27 52L41 56L36 61Z',
+      'M29 21L42 35L27 31ZM25 36L43 39L32 42ZM35 52L46 56L38 60Z'
+    ];
+    const k=place%faces.length;
+    const block='<path fill="'+paint+'" d="'+half[k]+'"/><path fill="'+night+
+      '" d="M29 40Q43 41 49 51Q36 53 29 40Z"/><path stroke="'+gold+'" stroke-width="1.5" d="M36 45L40 48"/>';
+    const trim='<g transform="translate('+(k%2?88:21)+' 46)">'+
+      '<path fill="'+ink+'" stroke="'+gold+'" d="M0 4L5 23L0 20L-5 23Z"/>'+
+      [0,72,144,216,288].map(a=>'<ellipse fill="'+paint+'" stroke="'+cream+'" rx="3" ry="5" cy="-5" transform="rotate('+a+')"/>').join('')+
+      '<circle r="3" fill="'+gold+'" stroke="'+ink+'"/></g>';
+    return '<path fill="'+(day?"#fff4d5":"#c79ced")+'" d="M0 59Q11 42 27 56Q55 45 69 63Q81 40 108 50V80H0Z"/>'+
+      '<path fill="'+ink+'" opacity=".6" d="M0 67Q21 54 36 72Q68 53 84 65Q95 59 108 64V80H0Z"/>'+
+      '<path fill="'+ink+'" d="'+faces[k]+'" transform="translate(0 3)"/>'+
+      '<path fill="'+cream+'" stroke="'+night+'" stroke-width="2" d="'+faces[k]+'"/>'+
+      '<path fill="'+ink+'" d="'+motifs[k]+'"/><path fill="'+gold+'" d="M55 28L59 33L55 38L51 33Z"/>'+
+      block+'<g transform="translate(110) scale(-1 1)">'+block+'</g>'+
+      '<path fill="'+night+'" d="M50 56Q55 53 60 56L55 60Z"/>'+
+      '<path stroke="'+ink+'" stroke-width="1.8" fill="none" d="M49 62Q51 65 55 61Q59 65 61 62"/>'+trim;
+  }
+  function back(magic,day,place){
     const e=node("span","picture");
     e.setAttribute("aria-hidden","true");
-    const sky=day?"#f9cf83":magic?"#7754bc":"#213652";
-    const moon=day?'<circle cx="52" cy="18" r="13" fill="#fff5cc"/>':
-      '<path fill="#ffeaac" d="M63 5A16 16 0 1 0 73 31Q52 29 63 5Z"/>';
-    const forest='<path fill="#3a6469" d="M0 58L13 24L23 47L32 18L52 68L74 27L85 44L94 22L108 59V80H0Z"/>'+
-      '<path fill="#16383f" d="M0 70L17 38L31 70L79 70L94 37L108 69V80H0Z"/>'+
-      '<path fill="#142637" d="M0 68Q18 56 46 70Q80 56 108 69V80H0Z"/>'+
-      '<path fill="#bd7251" stroke="#ffdd9e" stroke-width="2" d="M34 51L55 32L76 51V69H34Z"/>'+
-      '<path fill="#643534" stroke="#f5c471" stroke-width="2" d="M25 54L55 26L85 54L76 55L55 36L34 55Z"/>'+
-      '<path fill="#ffe49a" d="M40 55H49V63H40ZM62 55H71V63H62Z"/><path fill="#4b2b29" d="M52 69V58Q55 52 59 58V69Z"/>'+
-      '<path stroke="#d7ab76" stroke-width="2" d="M42 80L54 70H58L70 80"/>';
-    const spirit='<path fill="#eab6f6" d="M0 59Q20 43 29 68Q42 43 68 65Q86 38 108 49V80H0Z"/>'+
-      '<path fill="#fff4e4" stroke="#492958" stroke-width="2" d="M54 26Q35 16 20 15L26 49Q28 66 54 74Q80 66 82 49L88 15Q73 16 54 26Z"/>'+
-      '<path fill="#dc6081" d="M25 21L42 29L29 36ZM83 21L66 29L79 36ZM54 26L61 35L54 45L47 35Z"/>'+
-      '<path fill="#493260" d="M32 41Q46 44 48 52Q36 53 32 41ZM76 41Q62 44 60 52Q72 53 76 41ZM50 58H58L54 62Z"/>'+
-      '<path stroke="#f18889" stroke-width="3" d="M31 53L40 57M77 53L68 57"/>'+
-      '<path fill="#ffde71" d="M54 29L58 35L54 40L50 35ZM15 42L18 49L25 52L18 55L15 62L12 55L5 52L12 49ZM90 48L94 55L101 58L94 61L90 68L87 61L80 58L87 55Z"/>';
-    e.innerHTML='<svg viewBox="0 0 108 80" stroke-linejoin="round" stroke-linecap="round"><path fill="'+sky+'" d="M0 0H108V80H0Z"/>'+
-      moon+'<path fill="#ffeca6" d="M34 5L36 10L41 12L36 14L34 19L32 14L27 12L32 10ZM84 4L85 8L89 9L85 10L84 14L83 10L79 9L83 8Z"/>'+
-      (magic?spirit:forest)+'</svg>';
+    e.innerHTML='<svg viewBox="0 0 108 80" stroke-linejoin="round" stroke-linecap="round">'+
+      skyArt(day,magic)+(magic?festival(place,day):village(place,day))+'</svg>';
     return e;
   }
   const marks={
@@ -129,7 +215,7 @@ WEB_JS = r"""
         can&&valid(u)?()=>change({target:selected?null:u},selected?'[data-place="'+i+'"]':".mo-confirm"):null);
       b.dataset.place=i;
       if(!b.disabled)b.setAttribute("aria-pressed",selected);
-      b.append(back(magic,day),node("b","number",i+1),node("span","name",name));
+      b.append(back(magic,day,i),node("b","number",i+1),node("span","name",name));
       if(status||selected)b.append(node("span","badge",selected?"✓":status));
       seats.append(b);
     }
@@ -184,10 +270,19 @@ WEB_CSS = r"""
 .mo-number,.mo-badge{position:absolute;top:4px;left:4px;border-radius:50%;width:23px;line-height:21px;background:var(--navy);border:1px solid var(--lineage);font-size:13px;color:white}
 .mo-badge{left:auto;right:4px;top:auto;bottom:30px;background:var(--accent);border-radius:6px;width:auto;font-size:12px;padding-inline:5px}
 #gmain .mo-table .mo-out{filter:grayscale(1);opacity:.7}
+
 #gmain .mo-table .mo-seat:enabled{border-color:#ffdfa1}
+#gmain .mo-seat[aria-pressed=false] .mo-picture::after {
+  content:"";position:absolute;right:5px;top:5px;width:14px;height:14px;border-radius:50%;
+  background:#fff9e5;box-shadow:0 0 0 2px #271d36,inset 0 0 0 2px #ffcb57;
+}
+#gmain .mo-table .mo-seat[aria-pressed=true] .mo-badge {
+  top:3px;bottom:auto;right:3px;width:23px;line-height:23px;padding:0;
+  background:#721c35;color:#fff9e5;border:1px solid #fff4cf;border-radius:50%;
+}
 #gmain .mo-table .mo-seat:enabled:hover{box-shadow:0 0 0 2px white}
 #gmain .mo-table .mo-seat[aria-pressed=true]{background:#ffcb57;border-color:#ffeaa6;outline:3px solid #ffb63e;outline-offset:1px}
-.mo-seat[aria-pressed=true] .mo-badge{font-size:18px;background:#982e39}
+.mo-seat[aria-pressed=true] .mo-badge{font-size:18px}
 #gmain .mo-table .mo-flap{display:flex;width:calc(100% - 28px);margin:12px auto 0;align-items:center;gap:13px;text-align:left;padding:7px 12px;min-height:51px;box-shadow:inset 0 0 0 3px var(--navy),0 2px #180d21;background:repeating-linear-gradient(45deg,#ffffff09 0 5px,transparent 5px 11px),var(--bg);color:white}
 #gmain .mo-table .mo-flap[aria-expanded=true]{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 2px #fff7df}
 .mo-mark,.mo-rolepic{display:block;width:32px;flex:none}

@@ -17,9 +17,10 @@ WEB_CSS = DECK_CSS + r"""
 .bc-home{grid-area:home;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:10px 4% 7px;border-block:1px solid #e4c38b77;border-radius:55% 55% 24% 24% / 19% 19% 13% 13%;background:linear-gradient(100deg,#1c303b55,#142a3270);box-shadow:0 2px 0 #17191933}.bc-home .bc-place{--size:86px}
 .bc-tools{display:flex;align-items:center;gap:4px;justify-content:center}.bc-table button{touch-action:manipulation}
 #gpanel .bc-table button.bc-object,.bc-table button.bc-object{appearance:none;display:grid;place-items:center;padding:0;border:0;background:transparent;box-shadow:none;border-radius:7px;cursor:pointer}
-.bc-object svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(1px 3px 2px #0b132199)}.bc-shoe{width:85px;height:70px;--wood:#9b5f3f;--edge:#3f2c29;--trim:#c49b61;--pack:#2d5359}.bc-stop{width:56px;height:56px;--trim:#c9aa68;--edge:#64523f;--face:#eee0bc;--mark:#283e41}
+.bc-object svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(1px 3px 2px #0b132199)}.bc-shoe{width:85px;height:70px;--wood:#9b5f3f;--edge:#3f2c29;--trim:#c49b61;--pack:#2d5359}.bc-stop{width:56px;height:56px;--trim:#ebc681;--edge:#522a26;--face:#ac2936;--mark:#fff5d6}
 #gpanel .bc-table button.bc-object:disabled{opacity:.74;filter:saturate(.52);cursor:default}.bc-table button:focus-visible,.bc-table summary:focus-visible{outline:3px solid #ffe17c;outline-offset:1px}
-@media(hover:hover){.bc-object:enabled:hover svg{transform:translateY(-2px)}}
+@media(hover:hover){.bc-object:enabled:hover :is(svg,img){transform:translateY(-2px)}}
+.bc-object:enabled:active :is(svg,img){transform:translateY(2px)}
 .bc-seal{display:inline-block;flex:none;padding:3px 5px;border:3px double #d3ab6c;background:#542f34;color:#fff1cc;transform:rotate(-7deg);font:700 14px/1 serif}.bc-place.winner .bc-name{background:#f0cd79;color:#392e21;text-shadow:none}.bc-place.winner .bc-score{color:#492d0e}
 .bc-help{position:absolute;top:8px;right:10px;z-index:4}.bc-help summary{display:grid;place-items:center;width:31px;height:31px;border-radius:50%;list-style:none;background:#253339;color:#f8edc9;border:1px solid #c4ab75;font:italic bold 16px Georgia,serif;cursor:pointer}.bc-help summary::-webkit-details-marker{display:none}.bc-help section{position:absolute;right:0;width:225px;max-height:220px;overflow:auto;margin-top:4px;padding:12px;border:1px solid #b89c75;border-radius:5px;background:#222c30;color:#fff6df;font:13px/1.45 system-ui}.bc-help p{margin:0 0 6px}.bc-help ol{padding-left:20px;margin:0}
 .bc-switch{display:flex;align-items:center;justify-content:center;gap:7px}.bc-table .bc-switch button{padding:3px 10px;min-height:32px;color:#fff4d5;border:1px solid #c8b28b;background:#27373b;border-radius:7px}.bc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -32,10 +33,10 @@ body[data-game-appearance=anime] .bc-tools{grid-row:1;grid-column:1}body[data-ga
 body[data-game-appearance=anime] .bc-name{border:2px solid #252032;transform:skew(-6deg);border-radius:0;background:#f0d9b9;color:#302338;text-shadow:none;box-shadow:2px 2px #1d1a2b}body[data-game-appearance=anime] .bc-score{color:#723646}
 body[data-game-appearance=anime] .bc-place.current .bc-name{background:#a32846;color:white}body[data-game-appearance=anime] .bc-place.current .bc-name:before{background:#fbd29b}body[data-game-appearance=anime] .bc-place.current .bc-score{color:#ffdbb4}
 body[data-game-appearance=anime] .bc-total{background:repeating-conic-gradient(#31243b 0 20deg,#bd504e 20deg 45deg)}body[data-game-appearance=anime] .bc-shoe{--wood:#98354b;--trim:#e7b47d;--edge:#251b34;--pack:#473148}
-body[data-game-appearance=anime] .bc-stop{--trim:#cd615c;--edge:#312036;--face:#f8d5a8;--mark:#50283e}body[data-game-appearance=anime] .bc-seal{background:#ac3044;color:#fff3d2;border-color:#f2cc94;box-shadow:2px 2px #241c2d;transform:rotate(7deg)}
+body[data-game-appearance=anime] .bc-stop{--trim:#ffcb97;--edge:#261936;--face:#d53249;--mark:#fff0cd}body[data-game-appearance=anime] .bc-seal{background:#ac3044;color:#fff3d2;border-color:#f2cc94;box-shadow:2px 2px #241c2d;transform:rotate(7deg)}
 @media(prefers-reduced-motion:no-preference){.bc-card.dealt{animation:bc-deal .32s ease-out}.bc-card.reveal{animation:bc-turn .36s ease-out}body[data-game-appearance=anime] .bc-card.dealt{animation:bc-sweep .33s ease-out}body[data-game-appearance=anime] .bc-seal{animation:bc-stamp .27s ease-out}@keyframes bc-deal{from{opacity:.3;transform:translate(48px,-22px) rotate(-16deg)}}@keyframes bc-turn{from{transform:perspective(220px) rotateY(86deg)}}@keyframes bc-sweep{from{opacity:.35;transform:translate(-50px,-15px) rotate(-17deg);box-shadow:-10px 3px #e6bf8e}}@keyframes bc-stamp{from{transform:rotate(-9deg) scale(1.3)}}}
 #gpanel:has(.bc-table) #gmain{max-height:calc(92dvh - 116px)}#gpanel:has(.bc-table) #glog{display:none}
-@media(max-width:580px){.bc-table{min-height:370px;--size:55px;gap:0 4px;padding:28px 4% 23px}.bc-home{padding:12px 3px 9px;gap:0;grid-template-columns:minmax(0,1fr) 86px}.bc-home .bc-place{--size:64px}.bc-tools{gap:0;flex-wrap:wrap}.bc-stop{width:46px;height:46px}.bc-shoe{width:65px;height:56px}.bc-place header{gap:3px}.bc-name{padding:3px 5px;font-size:11px}.bc-total{width:29px;height:27px;font-size:16px}.bc-score{font-size:9px}.bc-card+.bc-card{margin-left:-5px}.bc-seal{font-size:11px;padding:2px}.bc-help{right:5px;top:4px}.bc-help summary{width:26px;height:26px}
+@media(max-width:580px){.bc-table{min-height:370px;--size:55px;gap:0 4px;padding:28px 4% 23px}.bc-home{padding:12px 3px 9px;gap:0;grid-template-columns:minmax(0,1fr) 86px}.bc-home .bc-place{--size:64px}.bc-tools{gap:6px;flex-wrap:wrap}.bc-stop{width:46px;height:46px}.bc-shoe{width:65px;height:56px}.bc-place header{gap:3px}.bc-name{padding:3px 5px;font-size:11px}.bc-total{width:29px;height:27px;font-size:16px}.bc-score{font-size:9px}.bc-card+.bc-card{margin-left:-5px}.bc-seal{font-size:11px;padding:2px}.bc-help{right:5px;top:4px}.bc-help summary{width:26px;height:26px}
 body[data-game-appearance=anime] .bc-table{min-height:390px;padding:46px 3% 12px;grid-template-columns:56% 1fr;align-content:space-between}body[data-game-appearance=anime] .bc-away{--size:53px;width:52%}body[data-game-appearance=anime] .bc-home{grid-template-columns:86px minmax(0,1fr)}body[data-game-appearance=anime] .bc-portrait{background-size:auto 100%;background-position:65% center}}
 body[data-game-appearance=anime] .bc-table{grid-template-columns:1fr 1fr;grid-template-areas:"away dealer" "home home";min-height:480px;padding-top:22%;align-content:end;row-gap:16px}
 body[data-game-appearance=anime] .bc-away{width:100%;padding-top:0;align-self:end;transform:rotate(-3deg)}
@@ -126,18 +127,22 @@ WEB_JS = CARDS_PENDING_JS + r"""
       const rack=node('img','');rack.src='/game-art/blackjack-brass-shoe.webp';rack.alt='';shoe.replaceChildren(rack);
     }
     const stop=object('stand','bc-stop','停牌，结束自己的行动',`<svg viewBox="0 0 60 62" aria-hidden="true">
-      <path fill="var(--edge)" d="m17 2 25 0 15 15v27L42 59H17L2 45V18z"/>
-      <path fill="var(--trim)" d="M17 1h25l15 15v25L42 55H17L2 41V16z"/>
-      <path fill="var(--face)" d="M19 5h21l13 13v21L40 51H19L6 39V18z"/>
-      <g transform="rotate(-13 30 24)" stroke="var(--mark)" stroke-width="2.4"><rect x="22" y="12" width="16" height="23" rx="2" fill="none"/><path fill="var(--mark)" stroke="none" d="m30 17 4 5-4 5-4-5z"/></g>
-      <path fill="var(--face)" d="M13 30h34v11H13z"/><rect x="14" y="33" width="31" height="5" rx="1" fill="var(--mark)"/>
+      <path fill="var(--edge)" d="M17 1h26l16 16v28L43 61H17L1 45V17z"/>
+      <path fill="var(--trim)" d="M18 2h24l16 16v23L42 57H18L2 41V18z"/>
+      <path fill="var(--face)" d="M19 5h22l14 14v21L41 54H19L5 40V19z"/>
+      <path fill="var(--mark)" d="M21 10h18l11 11v17L39 49H21L10 38V21z"/>
+      <g transform="rotate(-9 30 29)">
+        <rect x="18" y="12" width="24" height="34" rx="3" fill="#fff" stroke="var(--edge)" stroke-width="3"/>
+        <path fill="var(--edge)" d="m36 15 4 5-4 5-4-5zM24 33l4 5-4 5-4-5z"/>
+      </g>
+      <path d="m12 12 36 35" stroke="var(--face)" stroke-width="7"/>
     </svg>`);
     const home=node('div','bc-home'),tools=node('div','bc-tools');tools.append(shoe,stop);
     if(front!=null)home.append(place(front));home.append(tools);table.append(home);
     const help=node('details','bc-help'),toggle=node('summary','','?'),rules=node('section','');
     toggle.setAttribute('aria-label','本局说明与日志');
     rules.append(node('p','','第 '+s.round+' 局 · 固定 1 分 · 牌靴余 '+(s.deck_remaining??'—')+' 张。'),
-      node('p','','点牌靴要牌；点横杠拦牌的八角标记停牌。座位上的菱形标明行动者。'));
+      node('p','','点牌靴要牌；点划掉纸牌的红色八角章停牌。座位上的菱形标明行动者。'));
     const log=node('ol','');
     for(const line of (state.glog||[]).slice(-8))log.append(node('li','',line));
     if(log.children.length)rules.append(log);

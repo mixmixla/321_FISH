@@ -4,7 +4,7 @@ WEB_CSS = r"""
 .othello-table [data-color="1"]{--piece:radial-gradient(at 32% 24%,#676962,#242720 65%,#181b16)}
 .othello-table [data-color="2"]{--piece:radial-gradient(at 32% 24%,#fffdf2,#e4decc 70%,#c6bba1)}
 .othello-table .disc-field{display:grid;grid-template-columns:15px repeat(8,minmax(0,1fr));grid-template-rows:17px repeat(8,auto);padding:4px 7px 9px 1px;background:var(--grain),linear-gradient(110deg,#6f5b42,var(--wood) 65%);border:2px solid #443a31;border-radius:6px;box-shadow:0 3px 0 #3a312a,0 5px 7px #0003}
-.ot-axis{display:grid;place-items:center;font:600 10px/1 ui-monospace,monospace;color:#f1e9d8}
+.ot-axis{display:grid;place-items:center;font:600 11px/1 ui-monospace,monospace;color:#f1e9d8}
 #gmain .ot-square{box-shadow:none;position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;margin:0;padding:0;border:0;border-radius:0;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);background-color:var(--pitch);background-image:linear-gradient(120deg,#fff1,transparent 65%);perspective:260px}
 .ot-square[data-x="0"]{border-left:1px solid var(--grid)}.ot-square[data-y="0"]{border-top:1px solid var(--grid)}
 .ot-square.star::after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:var(--grid);right:-3px;bottom:-3px;pointer-events:none;z-index:1}
@@ -20,12 +20,13 @@ body[data-game-appearance="anime"] #gmain .ot-square{background-image:radial-gra
 body[data-game-appearance="anime"] .othello-table [data-color="1"]{--piece:repeating-linear-gradient(-44deg,#282522 0px 4px,#38312a 5px 6px)}
 body[data-game-appearance="anime"] .othello-table [data-color="2"]{--piece:linear-gradient(135deg,#fff8df 68%,#e9dabe 69%)}
 body[data-game-appearance="anime"] .othello-table .disc-piece{border:2px solid #28221c;box-shadow:1px 2px #332b22}
-body[data-game-appearance="anime"] .ot-square:enabled::before{border-radius:2px;transform:rotate(8deg)}
+body[data-game-appearance="anime"] .ot-square:enabled::before{border-radius:2px;transform:rotate(8deg);background:radial-gradient(circle,#9c3723 25%,#fff7df 30%)}
 """
 WEB_JS = r"""
 const renderOthello=DiscTable.renderer({
   colors:["黑方","白方"],
-  help:"黑先白后。点空格上的印记落子，夹住的对手棋子会翻面。对手无处可下时继续走。↶ 悔棋，½ 求和，⚑ 认输。",
+  prompt:"点印记落子",
+  help:"黑先白后。点空格上的印记落子，夹住的对手棋子会翻面。对手无处可下时继续走。求和须经对手同意。",
   counts:s=>s.players.map((uid,i)=>s.scores?.[uid]??s.board.flat().filter(n=>n===i+1).length),
   build(v){
     v.squares=[];

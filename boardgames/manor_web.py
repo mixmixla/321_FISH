@@ -6,6 +6,31 @@ const ManorWeb = (() => {
   const colors=['#ad464d','#376ab0','#287c60','#a46e20','#8059a5','#277e85'];
   const kindNames={item:'道具',event:'事件',omen:'预兆'};
   function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  // Fixed line drawings keep the field guide independent of platform emoji fonts.
+  const marks={
+    guide:'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1',
+    satchel:'M8 6V4q0-2 2-2h4q2 0 2 2v2M3 10v9q0 2 2 2h14q2 0 2-2v-9M2 6h20v6l-8 2m-4 0-8-2V6m8 6h4v5h-4z',
+    pin:'M12 22S4.5 14 4.5 9A7.5 7.5 0 0 1 19.5 9Q19.5 14 12 22ZM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+    map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6 3V5',
+    inspect:'M3 10a7 7 0 1 1 14 0 7 7 0 1 1-14 0M6 10a4 4 0 0 1 4-4m5 9 6 6',
+    focus:'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M7 7h10v10H7z',
+    exit:'M10 3H4v18h6m-2-9h14m-6-6 6 6-6 6',
+    back:'M10 5l-7 7 7 7M3 12h12c4 0 6 2 6 6',
+    archive:'M2 4h20v5H2zM4 9v12h16V9m-11 4h6',
+    party:'M4 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M1 20c0-9 14-9 14 0m1-16a4 4 0 1 1 0 8m2 2q5 1 5 6',
+    log:'M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h5',
+    omen:'M1 12Q12-3 23 12 12 27 1 12ZM8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 2v2m0 16v2',
+    tiles:'M2 7l10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5',
+    power:'M4 13V8a2 2 0 0 1 4 0v3-6a2 2 0 0 1 4 0v6-7a2 2 0 0 1 4 0v7-5a2 2 0 0 1 4 0v8l-4 7H8l-5-6a2 2 0 0 1 2-3l5 3 3-2',
+    speed:'M12 4l9 8-9 8m-9-8h17m-16-5h4M4 17h4',
+    heart:'M12 21C-6 8 5-2 12 7 19-2 30 8 12 21Z',
+    lore:'M5 5q0-2 3-2h11v18H8c-4 0-4-5 0-5h11M5 5v13m4-11h6m-6 4h4'
+  };
+  function mark(key){
+    const art=node('span','mn-glyph');art.setAttribute('aria-hidden','true');
+    art.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="'+marks[key]+'"/></svg>';
+    return art;
+  }
   function point(key){if(typeof key!=='string'||!/^[-]?\d+,[-]?\d+$/.test(key))return null;const p=key.split(',').map(Number);return p.every(Number.isSafeInteger)?p:null;}
   const manga=()=>document.body?.dataset.gameAppearance==='anime';
   function sheet(image,file,cell,cols=5,rows=5){
@@ -88,10 +113,25 @@ const ManorWeb = (() => {
         box.scrollTop=Math.max(0,box.scrollTop+rect.top-host.top-4);
       }else element.scrollIntoView({block:'nearest'});
     }
-    function icon(element,glyph,label){
+    // Reveal newly opened handbook pages, without moving a reader on a remote repaint.
+    function guidePanel(panel,key){
+      panel.open=!!view[key];
+      panel.ontoggle=()=>{
+        if(!panel.isConnected)return;
+        const opening=panel.open&&!view[key];
+        view[key]=panel.open;
+        if(opening)requestAnimationFrame(()=>{
+          if(!panel.isConnected||!panel.open||!box.getBoundingClientRect)return;
+          const host=box.getBoundingClientRect(),guide=dock.getBoundingClientRect();
+          const page=key==='kitOpen'||guide.height<=host.height-12?guide:panel.getBoundingClientRect();
+          const shift=Math.min(page.top-host.top-4,page.bottom-host.bottom+8);
+          if(shift>0)box.scrollTop+=shift;
+        });
+      };
+    }
+    function icon(element,glyph,label,caption=label){
       element.title=label;element.setAttribute('aria-label',label);
-      const mark=node('span','mn-glyph');mark.dataset.glyph=glyph;mark.setAttribute('aria-hidden','true');
-      element.append(mark,node('span','mn-sr',label));
+      element.append(mark(glyph),node('span','mn-caption',caption));
       return element;
     }
     function pawn(uid){
@@ -106,19 +146,21 @@ const ManorWeb = (() => {
       return pip;
     }
     const turn=node('span','mn-turn');turn.setAttribute('aria-label','当前回合 · '+who(s.turn_uid));
-    turn.append(pawn(s.turn_uid),node('b','',gnick(s.turn_uid)),beats(s.steps_left||0));
+    const remaining=beats(s.steps_left||0);
+    remaining.appendChild(node('small','',s.steps_left>0&&s.steps_left<=6?s.steps_left+' 步':'步'));
+    turn.append(pawn(s.turn_uid),node('b','',gnick(s.turn_uid)),remaining);
     turn.style.setProperty('--mn-player',colors[Math.max(0,players.indexOf(s.turn_uid))%colors.length]);
     turn.title='当前回合 · '+who(s.turn_uid);tools.appendChild(turn);
     if(room&&room.status==='ended'){
       const line=Array.from(state.glog||[]).reverse().find(x=>typeof x==='string'&&x.startsWith('🏁 本局结束'));
-      if(line){const result=node('strong','mn-outcome',line.replace(/^🏁 本局结束[：:]\s*/,''));tools.appendChild(result);}
+      if(line){const result=node('strong','mn-outcome',line.replace(/^🏁 本局结束[：:]\s*/,''));result.setAttribute('role','status');root.appendChild(result);}
     }
     const counter=(glyph,value,label)=>{
       const el=node('span','mn-counter');el.setAttribute('role','img');el.title=label+' '+value;el.setAttribute('aria-label',el.title);
-      el.append(node('i','',glyph),node('b','',value));return el;
+      el.append(mark(glyph),node('span','',label),node('b','',value));return el;
     };
     const supplies=node('div','mn-supplies');
-    supplies.append(counter('◒',s.omens||0,'预兆'),counter('▱',s.tiles_left??'—','剩余房块'));
+    supplies.append(counter('omen',s.omens||0,'预兆'),counter('tiles',s.tiles_left??'—','剩余房块'));
     if(s.haunt){
       root.classList.add('mn-haunted');
       const warning=node('strong','mn-haunt','☾ '+s.haunt.scenario+' · 叛徒 '+who(s.haunt.traitor));
@@ -126,14 +168,14 @@ const ManorWeb = (() => {
     }
     const end=action('',{end:true},active(),'mn-end');
     end.title='传递钥匙 · 结束回合';end.setAttribute('aria-label',end.title);
-    end.append(objectArt(anime?'comic-objects':'estate-objects',anime?24:23,'回合钥匙'),node('b','',active()?'传钥匙':'待交接'));
+    end.append(objectArt(anime?'comic-objects':'estate-objects',anime?24:23,'回合钥匙'),node('b','',active()?'结束回合':'待交接'));
     end.dataset.end='true';tools.appendChild(end);
     if(mine){
-      const extra=node('details','mn-extra');extra.open=!!view.actionsOpen;
-      extra.appendChild(icon(node('summary'),'♧','行囊与属性 · '+inventory.length+' 件道具'));
-      extra.ontoggle=()=>{if(extra.isConnected)view.actionsOpen=extra.open;};
+      const extra=node('details','mn-extra');guidePanel(extra,'actionsOpen');
+      extra.appendChild(icon(node('summary'),'satchel','行囊与属性 · '+inventory.length+' 件道具','行囊'));
+
       const tray=node('div','mn-item-tray'),stats=(s.stats||{})[me]||{};
-      for(const [key,glyph,caption] of [['might','✊','力量'],['speed','➟','速度'],['sanity','♡','理智'],['knowledge','▤','知识']]){
+      for(const [key,glyph,caption] of [['might','power','力量'],['speed','speed','速度'],['sanity','heart','理智'],['knowledge','lore','知识']]){
         tray.appendChild(counter(glyph,stats[key]??'—',caption));
       }
       const slots=node('div','mn-slots');slots.setAttribute('aria-label','持有道具');
@@ -150,15 +192,24 @@ const ManorWeb = (() => {
       extra.appendChild(tray);dock.appendChild(extra);
     }
     const navigation=node('div','mn-navigation');dock.appendChild(navigation);
-    function viewButton(label,handler,chosen){const symbols={'当前位置':'⌖','查看全图':'⛶','局部视野':'⊡','定位出口':'⇱','返回地图':'↶'};const b=icon(node('button','gbtn mn-view-button'),symbols[label],label);b.type='button';b.setAttribute('aria-pressed',String(!!chosen));b.onclick=handler;return b;}
-    navigation.appendChild(viewButton('当前位置',()=>{view.follow=true;view.detail=false;view.selected=actorPos;view.notice=null;renderGamePanel();},view.follow));
-    navigation.appendChild(viewButton(view.mode==='local'?'查看全图':'局部视野',()=>{view.mode=view.mode==='local'?'all':'local';view.scroll=null;renderGamePanel();},view.mode==='all'));
-    if(s.haunt&&rooms[s.haunt.exit]!=null)navigation.appendChild(viewButton('定位出口',()=>{view.mode='local';view.follow=false;view.focus=s.haunt.exit;view.selected=s.haunt.exit;view.scroll=null;renderGamePanel();},false));
+    // These controls name the next action. The map announces the current view.
+    function viewButton(label,handler){
+      const symbols={'当前位置':'pin','查看全图':'map','局部视野':'focus','定位出口':'exit','返回地图':'back'};
+      const title=label==='局部视野'?'切回局部视野':label;
+      const b=icon(node('button','gbtn mn-view-button'),symbols[label],title,label);
+      b.type='button';b.onclick=handler;return b;
+    }
+    navigation.appendChild(viewButton('当前位置',()=>{view.follow=true;view.detail=false;view.selected=actorPos;view.notice=null;renderGamePanel();}));
+    navigation.appendChild(viewButton(view.mode==='local'?'查看全图':'局部视野',()=>{view.mode=view.mode==='local'?'all':'local';view.scroll=null;renderGamePanel();}));
+    if(s.haunt&&rooms[s.haunt.exit]!=null)navigation.appendChild(viewButton('定位出口',()=>{view.mode='local';view.follow=false;view.focus=s.haunt.exit;view.selected=s.haunt.exit;view.scroll=null;renderGamePanel();}));
     const spread=node('div','mn-spread'),map=node('section','mn-map');
     root.appendChild(spread);spread.appendChild(map);
     map.appendChild(supplies);
 
-    const viewport=node('div','mn-map-viewport');viewport.tabIndex=0;viewport.setAttribute('aria-label','已揭示的山屋地图');map.appendChild(viewport);
+    const viewport=node('div','mn-map-viewport');viewport.tabIndex=0;
+    viewport.setAttribute('role','region');
+    viewport.setAttribute('aria-label','已揭示的山屋地图 · '+(view.mode==='local'?'局部视野':'全图'));
+    map.appendChild(viewport);
     const stage=node('div','mn-stage');viewport.appendChild(stage);
     const known=Object.keys(rooms).map(key=>({key,p:point(key)})).filter(entry=>entry.p);
     const mobile=typeof innerWidth==='number'&&innerWidth<=560,tile=mobile?140:156;
@@ -179,7 +230,9 @@ const ManorWeb = (() => {
       const inspect=walk?action('',{move:adjacent[0]},true,'mn-room-inspect'):node('button','mn-room-inspect');
       inspect.type='button';inspect.setAttribute('aria-label',(walk?'走入 ':'查看 ')+roomName+' '+key);
       if(!walk)inspect.onclick=()=>select(key);
-      inspect.appendChild(sprite('room',roomName));inspect.appendChild(node('strong','mn-room-name',roomName));tileNode.appendChild(inspect);
+      const plate=node('strong','mn-room-name',roomName);
+      if(walk)plate.appendChild(node('span','mn-enter','走入'));
+      inspect.append(sprite('room',roomName),plate);tileNode.appendChild(inspect);
       const markers=node('div','mn-occupants');(occupants[key]||[]).forEach(uid=>{
         const canFight=s.phase==='haunt'&&mine&&uid!==me&&alive.includes(uid)&&positions[me]===key;
         const text=String(seat(uid));
@@ -199,7 +252,8 @@ const ManorWeb = (() => {
       });tileNode.appendChild(markers);
       if(s.haunt&&key===s.haunt.exit&&mine&&me!==s.haunt.traitor){
         const together=alive.filter(uid=>uid!==s.haunt.traitor).every(uid=>positions[uid]===key);
-        const exit=action('⇥ 撤离',{escape:true},active()&&together,'mn-exit-seal');
+        const exit=action(together?'撤离':'待集合',{escape:true},active()&&together,'mn-exit-seal');
+        exit.appendChild(mark('exit'));
         exit.dataset.escape='true';exit.setAttribute('aria-label',together?'全员从出口撤离':'等待幸存者齐集出口');
         tileNode.appendChild(exit);
       }
@@ -238,12 +292,17 @@ const ManorWeb = (() => {
         const token=node('span','mn-receipt-card');
         token.append(sprite(card.kind,card.name),node('b','',card.name));preview.appendChild(token);
       }
+      const source=node('span','mn-source'),inspect=node('span','mn-inspect');
+      const opened=String(discoveries.indexOf(receipt)+1).padStart(2,'0');
+      source.append(node('small','','发现 '+opened),node('b','',receipt.room));
+      inspect.append(mark('inspect'),node('b','','查看'));
+      preview.append(source,inspect);
       preview.title='查看 '+receipt.room+' 的发现详情';
       if(previousCount<discoveries.length)preview.classList.add('mn-dealt');
       preview.onclick=()=>select(receipt.pos);spread.appendChild(preview);
     }
     const findings=node('section','mn-findings');findings.tabIndex=-1;findings.setAttribute('aria-label',name(selected)+' · 发现详情');findings.hidden=!view.detail;findings.dataset.reviewPos=selected||'';spread.appendChild(findings);
-    const findingHead=node('div','mn-finding-head');findingHead.append(node('h3','mn-section-title',name(selected)),viewButton('返回地图',()=>{view.detail=false;view.pendingReveal=null;view.readingTop=0;renderGamePanel();box.scrollTop=0;box.querySelector?.('.mn-map-viewport')?.focus({preventScroll:true});},false));findings.appendChild(findingHead);
+    const findingHead=node('div','mn-finding-head');findingHead.append(node('h3','mn-section-title',name(selected)),viewButton('返回地图',()=>{view.detail=false;view.pendingReveal=null;view.readingTop=0;renderGamePanel();box.scrollTop=0;box.querySelector?.('.mn-map-viewport')?.focus({preventScroll:true});}));findings.appendChild(findingHead);
     if(record){
       findings.appendChild(node('p','mn-discovered-by',who(record.uid)+' 发现 · 第 '+(discoveries.indexOf(record)+1)+' 次开门'));
       const cards=node('div','mn-discovery-cards');
@@ -253,25 +312,22 @@ const ManorWeb = (() => {
       });
       if(!cards.children.length)cards.appendChild(node('p','mn-empty','本次没有新的牌'));findings.appendChild(cards);
     }else findings.appendChild(node('p','mn-empty','这里尚无开门抽牌记录'));
-    const history=node('details','mn-history');history.open=!!view.historyOpen;history.appendChild(icon(node('summary'),'▧','发现档案 · '+discoveries.length+' 次'));
-    history.ontoggle=()=>{if(history.isConnected)view.historyOpen=history.open;};
+    const history=node('details','mn-history');guidePanel(history,'historyOpen');history.appendChild(icon(node('summary'),'archive','发现档案 · '+discoveries.length+' 次','档案'));
     const entries=node('div','mn-history-list');discoveries.slice().reverse().forEach((discovery,reverseIndex)=>{
       const button=node('button','gbtn mn-history-entry');button.append(sprite('room',discovery.room),node('span','',discovery.room+' · '+who(discovery.uid)));button.type='button';button.dataset.discoveryPos=discovery.pos;button.onclick=()=>select(discovery.pos);entries.appendChild(button);
     });
     if(!discoveries.length)entries.appendChild(node('p','mn-empty','首次开门后的房间和卡牌会保存在这里'));history.appendChild(entries);dock.appendChild(history);
-    const roster=node('details','mn-roster');roster.open=!!view.rosterOpen;roster.appendChild(icon(node('summary'),'♟','玩家与属性 · '+players.length+' 人'));
-    roster.ontoggle=()=>{if(roster.isConnected)view.rosterOpen=roster.open;};
+    const roster=node('details','mn-roster');guidePanel(roster,'rosterOpen');roster.appendChild(icon(node('summary'),'party','玩家与属性 · '+players.length+' 人','玩家'));
     players.forEach(uid=>{const stats=(s.stats||{})[uid]||{},key=positions[uid],line=node('div','mn-player-line');
       line.append(node('strong','',who(uid)+(uid===me?'（你）':'')+(alive.includes(uid)?'':' · 阵亡')),node('div','',name(key)),node('div','mn-stat-values','力量 '+(stats.might??'—')+' · 速度 '+(stats.speed??'—')+' · 理智 '+(stats.sanity??'—')+' · 知识 '+(stats.knowledge??'—')));
       const items=(s.items||{})[uid]||[];if(items.length)line.appendChild(node('div','',items.join('、')));roster.appendChild(line);
     });dock.appendChild(roster);
-    const journal=node('details','mn-journal');journal.open=!!view.logOpen;
-    journal.appendChild(icon(node('summary'),'≣','回合日志'));
-    journal.ontoggle=()=>{if(journal.isConnected)view.logOpen=journal.open;};
+    const journal=node('details','mn-journal');guidePanel(journal,'logOpen');
+    journal.appendChild(icon(node('summary'),'log','回合日志','日志'));
     dock.appendChild(journal);
-    const kit=node('details','mn-kit');kit.open=!!view.kitOpen;
-    const cover=icon(node('summary'),'☰','调查手册 · 地图、属性与记录');kit.append(cover,dock);
-    kit.ontoggle=()=>{if(kit.isConnected)view.kitOpen=kit.open;};mast.appendChild(kit);
+    const kit=node('details','mn-kit');guidePanel(kit,'kitOpen');
+    const cover=icon(node('summary'),'guide','调查手册 · 地图、属性与记录','手册');kit.append(cover,dock);
+    mast.appendChild(kit);
     root.appendChild(mast);
     // The shared room panel replaces its children on both public and private frames.
     // Keep the reader's actual position across those paints while inspecting a room.
@@ -337,9 +393,9 @@ WEB_CSS += r"""
 .mn-shell .mn-tools,.mn-shell .mn-navigation{display:flex;position:static;align-items:center;gap:4px;flex-wrap:nowrap;margin:0;padding:0;border:0;background:transparent}
 .mn-shell .mn-turn{display:flex;align-items:center;gap:4px;margin:0;padding:0;background:none;color:var(--ink);font-size:11px;border:0}
 .mn-turn:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--mn-player)}
-.mn-counter{display:inline-flex;align-items:center;gap:3px;padding:3px;color:var(--ink);font:600 13px/1.2 Georgia,serif}.mn-counter i{font:normal 19px/1 Georgia,serif;color:var(--accent)}
-.mn-glyph:before{content:attr(data-glyph)}.mn-glyph{font:600 22px/1 Georgia,serif}
-.mn-sr{position:absolute!important;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;padding:0;white-space:nowrap}
+.mn-counter{display:inline-flex;align-items:center;gap:3px;padding:3px;color:var(--ink);font:600 13px/1.2 Georgia,serif}.mn-counter .mn-glyph{font-size:16px;color:var(--accent)}
+.mn-glyph,.mn-glyph svg{display:block;flex:none;width:1em;height:1em}.mn-glyph{font-size:20px}
+.mn-caption{font:600 11px/1.3 var(--serif);white-space:nowrap}
 .mn-shell .mn-end,.mn-shell button.mn-view-button,.mn-dock summary{display:inline-grid;place-items:center;cursor:pointer;min-width:36px;min-height:36px;padding:0;border:1px solid var(--edge);border-radius:50%;background:#f9f5e9;color:var(--ink);box-shadow:inset 0 0 0 2px var(--paper)}
 .mn-shell button:focus-visible,.mn-shell summary:focus-visible{outline:3px solid #d48523;outline-offset:-3px}
 .mn-shell .mn-end:disabled{opacity:.55}.mn-haunt{flex:1 0 100%;color:#851f28;font-weight:700}
@@ -383,9 +439,6 @@ body[data-game-appearance=anime] .mn-haunt{background:#81283b;color:white;paddin
 .mn-shell button.mn-door{color:transparent;font-size:0}
 .mn-shell button.mn-door:before{content:"";position:absolute;top:50%;left:50%;width:7px;height:7px;border:solid #fff6db;border-width:2px 2px 0 0;transform:translate(-50%,-50%) rotate(var(--mn-arrow))}
 .mn-door-up{--mn-arrow:-45deg}.mn-door-right{--mn-arrow:45deg}.mn-door-down{--mn-arrow:135deg}.mn-door-left{--mn-arrow:-135deg}
-.mn-extra .mn-glyph{display:block;position:relative;width:16px;height:13px;margin-top:4px;border:2px solid currentColor;border-radius:3px}
-.mn-extra .mn-glyph:before{content:"";position:absolute;top:-7px;left:3px;width:6px;height:5px;border:2px solid currentColor;border-bottom:0;border-radius:3px 3px 0 0}
-.mn-extra .mn-glyph:after{content:"";position:absolute;inset:4px 0 auto;border-top:1px solid}
 body[data-game-appearance=anime] .mn-mast{background:transparent}
 body[data-game-appearance=anime] .mn-edition{background:#211c25;padding:3px 1px}
 body[data-game-appearance=anime] .mn-mast h2{padding:4px 8px 5px 3px;background:#211c25;clip-path:polygon(0 0,100% 0,94% 100%,0 100%)}
@@ -400,8 +453,12 @@ body[data-game-appearance=anime] .mn-mast h2{padding:4px 8px 5px 3px;background:
 WEB_CSS += r"""
 .mn-shell{--wood:#60472e;--field:#273b34;padding:8px;border:5px ridge #806b4a;border-radius:7px;background:repeating-linear-gradient(2deg,#493626 0 4px,#503d2b 5px 7px,#4c3929 8px 13px)}
 .mn-shell .mn-spread{margin:0}.mn-map{position:relative}.mn-shell .mn-map-viewport{border:2px solid #a89570;box-shadow:inset 0 2px 9px #0007}
-.mn-supplies{position:absolute;z-index:5;right:4px;top:3px;display:flex;gap:2px;border-radius:2px;background:#f1e9d5ef;pointer-events:none}
-.mn-supplies .mn-counter{font-size:11px;padding:1px 4px}.mn-supplies i{font-size:14px}
+.mn-supplies{display:flex;justify-content:space-between;align-items:center;gap:2px;min-height:22px;background:#f1e9d5}
+.mn-supplies .mn-counter{font:700 11px/1.15 var(--serif);padding:1px 6px;gap:4px}
+.mn-supplies .mn-glyph{font-size:15px}
+.mn-supplies b{font:700 14px/1.15 Georgia,serif;font-variant-numeric:tabular-nums}
+.mn-supplies:before{content:"";order:1;flex:1;border-top:1px dashed var(--edge);opacity:.62}
+.mn-supplies .mn-counter:last-child{order:2}
 .mn-shell .mn-mast{position:relative;display:flex;gap:10px;margin:5px 0 0;padding:5px 9px;align-items:center;background:#ede4ce;border:1px solid #a18a65;border-radius:4px;color:#2d281f}
 .mn-shell .mn-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:1}
 .mn-shell .mn-turn{display:grid;grid-template-columns:32px auto;grid-template-rows:auto auto;align-items:center;gap:2px 6px}
@@ -449,7 +506,7 @@ body[data-game-appearance=anime] .mn-shell button.mn-door:enabled:before{border-
 body[data-game-appearance=anime] .mn-shell .mn-mast{--mn-row:0%;background:#182027}
 body[data-game-appearance=anime] .mn-shell.mn-haunted .mn-mast{--mn-row:33.3333%}
 body[data-game-appearance=anime] .mn-shell.mn-haunted{--field:#471f31}
-.mn-shell .mn-tools{flex:0 0 auto;gap:7px}.mn-shell .mn-turn{color:#fff6e8;background:#1a191bc9;border:1px solid #a99873;border-radius:3px;padding:3px}
+.mn-shell .mn-tools{flex:0 1 auto;min-width:0;gap:7px}.mn-shell .mn-turn{color:#fff6e8;background:#1a191bc9;border:1px solid #a99873;border-radius:3px;padding:3px}
 .mn-shell .mn-turn .mn-wood-pawn{filter:drop-shadow(1px 1px 1px #ffe4af)}
 .mn-shell .mn-end:not(:disabled){background:#594323;border:2px solid #eaca71;box-shadow:0 2px 1px #251c13}
 .mn-shell .mn-end:disabled{opacity:.82}.mn-shell .mn-end b{color:#fff3cf}
@@ -461,7 +518,7 @@ body[data-game-appearance=anime] .mn-shell.mn-haunted{--field:#471f31}
 .mn-shell .mn-seat{width:33px;height:38px}.mn-shell .mn-current .mn-seat.mn-mine{filter:drop-shadow(0 0 2px #ffe6a2)}
 .mn-shell .mn-receipt-card b{font:700 11px/1.65 var(--serif);white-space:nowrap;letter-spacing:0}.mn-shell .mn-receipt-card{min-width:72px}
 @media(min-width:561px){.mn-shell .mn-mast{min-height:94px}}
-@media(max-width:560px){.mn-shell .mn-mast{min-height:78px;gap:4px;padding:4px}.mn-shell .mn-tools{gap:4px}.mn-shell .mn-slots button.mn-item-card{width:42px}.mn-shell .mn-end{width:43px}.mn-kit>summary{width:25px;height:33px}}
+@media(max-width:560px){.mn-shell .mn-mast{min-height:78px;gap:4px;padding:4px}.mn-shell .mn-tools{gap:4px}.mn-shell .mn-slots button.mn-item-card{width:42px}.mn-shell .mn-end{width:50px}}
 
 .mn-shell button.mn-end b,.mn-shell button.mn-item-card b{display:block;box-sizing:border-box;min-width:100%;color:#fff4d3;background:#392e22;font:700 10px/1.5 var(--serif);white-space:nowrap}
 .mn-shell button.mn-end,.mn-shell button.mn-item-card{padding:2px;box-sizing:border-box}
@@ -496,4 +553,55 @@ body[data-game-appearance=anime] .mn-shell button.mn-end b,body[data-game-appear
 body[data-game-appearance=anime] .mn-shell .mn-end:not(:disabled){border:2px solid white}
 body[data-game-appearance=anime] .mn-shell .mn-findings .mn-card-kind{background:#202020;color:white}
 @media(prefers-reduced-motion:no-preference){body[data-game-appearance=anime] .mn-dealt .mn-receipt-card{animation-name:mn-ink-panel}@keyframes mn-ink-panel{from{clip-path:inset(0 100% 0 0);transform:translateX(-6px)}to{clip-path:inset(0);transform:translateX(0)}}}
+
+/* Keep the door, the room it enters, and the turn handoff legible at table scale. */
+.mn-receipt .mn-source,.mn-receipt .mn-inspect{display:grid;justify-items:center;align-content:center;gap:4px;width:60px;min-width:0;font:700 12px/1.3 var(--serif)}
+.mn-receipt .mn-source{order:-1}
+.mn-receipt .mn-source small{letter-spacing:.08em;font-size:10px;border-bottom:1px solid currentColor;padding-bottom:2px}
+.mn-receipt .mn-inspect .mn-glyph{font-size:23px}
+.mn-receipt:hover .mn-inspect b{text-decoration:underline;text-underline-offset:3px}
+body[data-game-appearance=anime] .mn-receipt :is(.mn-source,.mn-inspect){background:white;color:#131313;border:1px solid #111;box-shadow:2px 2px #111;padding:4px 2px}
+@media(min-width:561px){
+ body[data-game-appearance=anime] .mn-receipt :is(.mn-source,.mn-inspect){width:86px;margin-block:6px}
+ body[data-game-appearance=anime] .mn-receipt .mn-inspect{display:flex;align-items:center;justify-content:center}
+}
+@media(max-width:365px){.mn-receipt .mn-source{display:none}.mn-receipt .mn-inspect{width:39px}}
+.mn-shell .mn-turn{min-width:0;max-width:min(40vw,200px);grid-template-columns:32px minmax(0,1fr)}
+.mn-shell .mn-turn>b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mn-shell .mn-turn .mn-beats small{margin-left:2px;font:700 10px/1 var(--serif)}
+.mn-shell .mn-tile .mn-room-inspect .mn-room-name{top:12px;display:inline-flex;align-items:center;gap:4px}
+.mn-shell .mn-enter{padding:0 3px;font:700 11px/1.4 var(--serif);border:1px solid #f7da92;background:#453726;color:#fff3cf}
+.mn-shell .mn-kit>summary{box-sizing:border-box;width:40px;height:50px;align-content:center;gap:3px}
+.mn-shell .mn-kit>summary .mn-glyph{font-size:20px;border:0;padding:0}
+.mn-shell .mn-kit[open],.mn-shell .mn-kit[open]::details-content{display:contents}
+.mn-shell .mn-kit[open] .mn-dock{flex:1 0 100%;align-items:flex-start;gap:3px;padding:4px}
+.mn-shell .mn-mast:has(.mn-kit[open]):before{height:94px;bottom:auto}
+.mn-shell .mn-finding-head button.mn-view-button{display:flex;align-items:center;gap:4px;border-radius:4px;padding:5px 9px;min-height:40px}
+body[data-game-appearance=anime] .mn-shell .mn-finding-head button.mn-view-button{border-radius:0;background:#fff;border:2px solid #111;box-shadow:2px 2px #111}
+.mn-shell .mn-dock :is(summary,button.mn-view-button){box-sizing:border-box}
+.mn-shell .mn-dock summary,.mn-shell .mn-dock button.mn-view-button{display:inline-grid;align-content:center;justify-items:center;gap:3px;min-width:36px;min-height:46px;border-radius:3px;padding:2px}
+.mn-shell .mn-dock .mn-glyph{font-size:19px}
+.mn-shell .mn-navigation{gap:3px;flex-wrap:wrap}
+.mn-shell .mn-item-tray{gap:4px}
+.mn-shell .mn-tile button.mn-exit-seal{display:flex;align-items:center;justify-content:center;gap:2px;min-width:44px;min-height:28px;padding:2px 3px;font:700 11px/1 var(--serif);background:#1d4a3a;color:#fff4d7;border:2px solid #f8ce7b;border-radius:3px;box-shadow:1px 2px #1a241e}
+.mn-shell .mn-tile button.mn-exit-seal:disabled{background:#37342e;color:#fff2d9;border:1px dashed currentColor;opacity:.9}
+.mn-exit-seal .mn-glyph{font-size:14px}.mn-exit-seal:disabled .mn-glyph{display:none}
+body[data-game-appearance=anime] .mn-shell .mn-tile button.mn-exit-seal{background:#842334;color:#fff;border-color:white;border-radius:0;box-shadow:1px 2px #151515}
+body[data-game-appearance=anime] .mn-shell .mn-tile button.mn-exit-seal:disabled{background:#282828}
+.mn-shell .mn-dock :is(summary,button.mn-view-button):active,.mn-shell .mn-kit>summary:active{transform:translateY(1px)}
+@media(hover:hover){.mn-shell :is(summary,button.mn-view-button,button.mn-end:enabled,button.mn-door:enabled):hover{outline:2px solid #ce862a;outline-offset:1px}}
+.mn-shell .mn-outcome{margin:0 0 5px;background:#33281e;border-color:#edbf73;color:#fff1cf;font:700 14px/1.45 var(--serif);overflow-wrap:anywhere}
+/* A settled table is read-only. Keep the board and the discovery cards, without commands. */
+#gmain[inert] .mn-shell :is(.mn-mast,.mn-inspect,.mn-door,.mn-exit-seal,.mn-finding-head button){display:none}
+body[data-game-appearance=anime] .mn-shell .mn-outcome{color:#fff;border-left:5px solid #ad3143;border-radius:0;background:#181818}
+body[data-game-appearance=anime] .mn-shell .mn-enter{background:#fff;color:#111;border-color:#111;box-shadow:1px 2px #111}
+body[data-game-appearance=anime] .mn-shell .mn-dock :is(summary,button.mn-view-button){background:#fff;color:#141414;border-color:#222;border-radius:0;box-shadow:1px 2px #141414}
+body[data-game-appearance=anime] .mn-shell .mn-dock details[open]>summary{background:#222;color:#fff}
+@media(max-width:560px){
+ .mn-shell .mn-turn{max-width:108px}
+ .mn-shell .mn-mast:has(.mn-kit[open]):before{height:78px}
+ .mn-shell .mn-dock .mn-caption{font-size:10px}
+ .mn-shell .mn-dock summary,.mn-shell .mn-dock button.mn-view-button{min-width:34px}
+ .mn-shell .mn-counter{font-size:11px}
+}
 """

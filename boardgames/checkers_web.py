@@ -33,8 +33,13 @@ WEB_CSS = r"""
 .ck-take,.ck-crown,.ck-gone,.ck-petal{position:absolute;width:61%;pointer-events:none}
 .ck-take.combo{width:38%;right:0;top:0;background:#fff4c1;border-radius:50%}
 .ck-gone{opacity:.94}
-.ck-petal{width:55%;opacity:.65}
-.ck-flower{position:absolute;pointer-events:none;width:7%;z-index:2;transform:translate(-50%,-50%)}
+.ck-petal{width:40%;opacity:.35}
+/* Keep the four medallions within the 3.6% rim, clear of playable corners. */
+.ck-flower{position:absolute;pointer-events:none;width:3.6%;border-radius:50%;background:#81243c;box-shadow:inset 0 0 0 1px #ffc875}
+.ck-flower:nth-of-type(odd){left:0}
+.ck-flower:nth-of-type(even){right:0}
+.ck-flower:nth-of-type(-n+2){top:0}
+.ck-flower:nth-of-type(n+3){bottom:0}
 .ck-note{text-align:center;padding-top:9px;line-height:20px;font-size:13px;font-weight:600;color:var(--txt)}
 @media(prefers-reduced-motion:no-preference){
  .ck-grid .land .ck-disc{animation:ck-drop .28s ease-out}
@@ -136,7 +141,7 @@ WEB_JS = r"""
         if(k!=null)takes.set(j+":"+i,k);
       }
     }
-    const corners=anime?[[3,3],[97,3],[3,97],[97,97]].map(([x,y])=>'<span style="position:absolute;left:'+x+'%;top:'+y+'%;width:100%">'+icon("ck-flower",flower)+'</span>').join(""):"";
+    const corners=anime?icon("ck-flower",flower).repeat(4):"";
     function paint(){
       const j=view.selected,last=view.last,targets=legal.get(j)||[];
       const threats=new Set(targets.map(i=>takes.get(i+":"+j)).filter(k=>k!=null));

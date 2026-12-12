@@ -18,6 +18,9 @@ class Element{
  appendChild(child){this.children.push(child);if(child.id)nodes['#'+child.id]=child;
   if(this.tag==='select'&&(child.selected||!this.value))this.value=String(child.value);return child;}
  remove(){delete nodes['#'+this.id];}
+ setAttribute(key,value){this[key]=value;}
+ querySelectorAll(){return [];}
+ querySelector(selector){return new Element('fixture');}
  focus(){this.focused=true;}
 }
 const meta=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
@@ -27,7 +30,7 @@ const ctx={state:{uid:7,gmeta:meta,grooms:[]},GART:{},$:s=>nodes[s],esc:String,
  gIcon:()=>'',gArt:()=>'',renderGames(){},uxSelectNavigation(){},openGamePanel(){},
  gameAPI:(op,payload)=>calls.push({op,...payload}),fetch:async()=>({json:async()=>snapshot})};
 vm.createContext(ctx);
-for(const name of ['gameLobby','closeLobby','renderLobby'])vm.runInContext(declaration(name),ctx);
+for(const name of ['gameAppearance','lobbyMiniature','gameLobby','closeLobby','renderLobby'])vm.runInContext(declaration(name),ctx);
 const cards=()=>nodes['#glGames'].children.flatMap(n=>n.children).filter(n=>n.className==='gcard');
 const names=()=>cards().map(n=>n.dataset.game);
 function filter(query,players){nodes['#glQuery'].value=query;nodes['#glQuery'].oninput();
@@ -37,6 +40,12 @@ function create(name){const card=cards().find(n=>n.dataset.game===name);assert.o
 (async()=>{
  ctx.gameLobby();await new Promise(setImmediate);
  assert.equal(cards().length,Object.keys(meta).length);
+ for(const mode of ['plain','anime']){
+   const covers=names().map(name=>ctx.lobbyMiniature(name,mode));
+   assert.equal(new Set(covers).size,names().length);
+   assert.ok(!covers.includes(ctx.lobbyMiniature('unknown',mode)));
+ }
+ assert.equal(ctx.gameAppearance(),'plain');
  filter('铁路','4');assert.deepEqual(names(),['tielu']);create('tielu');assert.equal(calls.at(-1).game,'tielu');
  ctx.gameLobby();await new Promise(setImmediate);assert.equal(nodes['#glQuery'].value,'铁路');
  assert.equal(nodes['#glPlayers'].value,'4');assert.deepEqual(names(),['tielu']);
@@ -51,6 +60,13 @@ function create(name){const card=cards().find(n=>n.dataset.game===name);assert.o
  filter('铁路','4');ctx.state.grooms=[{room_id:'live-room',game:'gomoku',players:[8],spectators:[],status:'created'}];
  ctx.renderLobby();assert.equal(nodes['#glRooms'].children.length,1);assert.deepEqual(names(),['tielu']);
  nodes['#glRooms'].children[0].children[0].onclick();assert.equal(calls.at(-1).room_id,'live-room');
+ assert.equal(calls.at(-1).op,'join');
+ ctx.gameLobby();await new Promise(setImmediate);
+ ctx.state.grooms=[{room_id:'solo',game:'tile2048',players:[8],spectators:[],status:'created'}];
+ ctx.renderLobby();
+ const watch=nodes['#glRooms'].children[0].children[0];
+ assert.equal(watch.textContent,'观战');assert.ok(!watch.disabled);watch.onclick();
+ assert.deepEqual(calls.at(-1),{op:'spectate',room_id:'solo'});
  ctx.gameLobby();await new Promise(setImmediate);assert.deepEqual(names(),['tielu']);
  nodes['#glClear'].onclick();assert.equal(cards().length,Object.keys(meta).length);
  assert.equal(nodes['#glQuery'].value,'');assert.equal(nodes['#glPlayers'].value,'');

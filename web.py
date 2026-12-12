@@ -326,6 +326,11 @@ button.sm{padding:4px 12px;font-size:12px;border-radius:12px 12px 12px 6px;box-s
 #side .unread{float:right;background:#ff3b30;color:#fff;border-radius:10px;font-size:10px;padding:0 6px;min-width:16px;text-align:center;line-height:16px;font-weight:600}
 #side .blk{float:right;color:#e57373;border:1px solid #e57373;border-radius:8px;font-size:10px;padding:0 5px;line-height:15px;font-weight:400}
 #side .sign{margin-left:6px;color:var(--dim);font-size:10px;overflow:hidden;text-overflow:ellipsis;max-width:90px;display:inline-block;vertical-align:middle}
+#side .g-open-lobby{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:9px;
+  color:var(--accent);background:var(--card);box-shadow:none;cursor:pointer;font-size:14px;font-weight:700}
+#side .g-open-lobby svg{width:21px;height:21px}
+#side .g-open-lobby:after{content:"›";margin-left:auto;font:22px/1 system-ui}
+#side .g-open-lobby:is(:focus-visible,:hover){outline:2px solid currentColor;outline-offset:-2px}
 #side .add{float:right;cursor:pointer;color:var(--accent);font-weight:700;padding:0 4px}
 /* R63（任务6）会话级星标：行尾 ⭐/☆ 切换钮 */
 #side .stbtn{float:right;margin-left:8px;cursor:pointer;color:#c9a227;font-size:15px;line-height:1;opacity:.55;transition:opacity .15s,transform .15s}
@@ -660,9 +665,10 @@ body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
 #ghead .g-window-button:focus-visible{outline:2px solid currentColor;outline-offset:-3px;z-index:1}
 .g-window-icon{display:block;width:16px;height:16px;position:relative;box-sizing:border-box;flex:none}
 .g-window-icon:before,.g-window-icon:after{position:absolute;box-sizing:border-box}
-.g-window-icon.leave:before{content:'';inset:1px 6px 1px 0;border:1.5px solid currentColor;border-radius:2px}
-.g-window-icon.leave:after{content:'→';right:-2px;top:0;background:var(--g-window-paper);font:bold 16px/15px system-ui,sans-serif}
-.g-window-button:hover .g-window-icon.leave:after,.g-window-button:active .g-window-icon.leave:after{background:var(--g-window-hover)}
+.g-window-icon.leave{width:18px;height:18px;background:
+  linear-gradient(currentColor,currentColor) 100% 50% / 11px 2px no-repeat}
+.g-window-icon.leave:before{content:'';inset:0 8px 0 0;border:2px solid currentColor;border-right:0;border-radius:3px 0 0 3px}
+.g-window-icon.leave:after{content:'';width:8px;height:8px;right:1px;top:5px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
 .g-window-icon.expand{
   background:linear-gradient(currentColor,currentColor) left top/6px 1.5px,
     linear-gradient(currentColor,currentColor) left top/1.5px 6px,
@@ -680,13 +686,192 @@ body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
 .g-window-icon.close:after{transform:rotate(-45deg)}
 @media(max-width:540px){
   #ghead{gap:4px}
-  #ghead>.gbtn{padding-inline:7px}
-  .g-window-caption{display:none}
+  #ghead .g-window-button{flex-direction:column;gap:3px;padding:2px 4px;font-size:11px}
+  .g-room-label{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+  #ghead:has(>.gbtn){display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
+  #ghead>.gbtn{grid-area:2/1/3/-1;min-height:44px;font-size:14px}
 }
-#gmain{overflow:auto;max-height:50vh}.game-appearance { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 5px; }
-.game-appearance > span { font-size:13px; font-weight:700; }
-.game-appearance [aria-pressed="true"] { color:#fff; background:#345e56; border-color:#345e56; }
-.game-appearance-note { margin:0 0 12px; color:var(--dim); font-size:12px; }
+#ghead>.gbtn{min-height:44px}
+#gpanel.spy-room #ghead>.gbtn:disabled{cursor:default;filter:grayscale(1);opacity:.62}
+#gpanel .card #glog:empty{display:none}
+#gpanel .card #glog:has(>.glogl:only-child),#gpanel .card:has(.g-match-actions) #glog{height:auto;max-height:10dvh}
+#gmain .g-match-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+#gmain .g-match-actions button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #8da79d;background:#edf6ef;
+  color:#164637;box-shadow:none;border-radius:9px;min-width:76px;min-height:44px;padding:4px 10px;
+  font:650 13px/1.25 system-ui,sans-serif;touch-action:manipulation}
+body[data-game-appearance=anime] #gmain .g-match-actions button{background:#f1ecfb;border-color:#b3a1cc;color:#472c63}
+#gpanel #gmain .g-match-actions .g-resign{border-color:#d8bdb0;background:#fff7ee;color:#813829}
+.g-match-actions .g-resign:before{content:"";width:14px;height:16px;background:currentColor;
+  clip-path:polygon(0 0,45% 0,61% 15%,100% 15%,100% 65%,54% 65%,38% 50%,15% 50%,15% 100%,0 100%)}
+#gmain .g-match-actions button:enabled:is(:focus-visible,:hover){outline:2px solid currentColor;outline-offset:-3px}
+/* Negotiation and window controls must stay under the pointer as the room updates. */
+#ghead .g-window-button:hover,#gmain .g-match-actions button:hover{transform:none;opacity:1}
+#ghead .g-window-button:active,#gmain .g-match-actions button:enabled:active{transform:none;filter:brightness(.91)}
+#gpanel .card:has(.g-wait) .gmk-rail:has(button[aria-expanded="false"]):has(+ #glog:empty){display:none}
+/* Room ticket uses only the public seat list, in the same order as the lobby. */
+.g-wait{--felt:#164e45;--paper:#fffaf0;--ink:#223932;--gold:#f9d998;
+  display:grid;gap:16px;padding:22px clamp(14px,4vw,28px);border-radius:12px;color:#fff;
+  background:radial-gradient(ellipse at top,#317765,transparent 90%),var(--felt);
+  box-shadow:inset 0 0 0 4px var(--felt),inset 0 0 0 5px #ecce836b}
+.g-wait .g-ticket-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.g-wait .g-ticket-top b{font-size:17px;color:var(--gold);line-height:1.3}
+.g-wait .g-ticket-top small{font:600 13px/1.4 system-ui;margin-left:auto}
+.g-wait .g-seats{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.g-wait .g-place{box-sizing:border-box;flex:1 1 126px;min-width:0;display:flex;align-items:center;gap:8px;
+  padding:10px;background:var(--paper);color:var(--ink);border-radius:8px;box-shadow:0 3px 0 #0003}
+.g-wait .g-place i{display:grid;place-items:center;border:2px dashed #ffe09e;border-radius:50%;
+  width:28px;height:28px;flex:none;background:#844936;color:#fff;font:bold 14px/1 Georgia;box-shadow:0 0 0 1px #844936}
+.g-wait .g-place span{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.g-wait .g-place small{display:block;font-size:12px;font-weight:500;color:#715339}
+.g-wait .g-place.empty{box-shadow:none;background:#0001;border:1px dashed #ffffff90;color:#fff}
+.g-wait .g-place.empty i{border:1px dashed #ffffff90;box-shadow:none;background:none;font:20px/1 system-ui}
+.g-wait .g-invite{border-top:1px solid #ffffff45;padding-top:11px;font-size:13px;line-height:1.6;color:#fff}
+[data-game-appearance=anime] .g-wait{--felt:#30204f;--gold:#ffdf87;--paper:#fff3df;--ink:#342155;
+  border-radius:4px;background:radial-gradient(#ffffff24 1px,transparent 1.2px) 0 0/8px 8px,
+  linear-gradient(120deg,#2c2257,#644084 74%,#844786);box-shadow:inset 0 0 0 3px #2e1942,inset 0 0 0 5px #e2b5ed}
+[data-game-appearance=anime] .g-wait .g-ticket-top b{font-style:italic;text-shadow:2px 2px #331e4b}
+[data-game-appearance=anime] .g-wait .g-place:not(.empty){border-radius:3px 15px 3px 3px;
+  background:linear-gradient(124deg,#ffc0cb 0 12px,transparent 12px),var(--paper);
+  box-shadow:inset 0 0 0 2px #291936,3px 3px #ff99b9}
+[data-game-appearance=anime] .g-wait .g-place:not(.empty) i{border:none;border-radius:0;background:#59318e;
+  width:34px;height:34px;clip-path:polygon(50% 0,64% 14%,87% 10%,88% 35%,100% 50%,88% 65%,87% 90%,64% 86%,50% 100%,36% 86%,13% 90%,12% 65%,0 50%,12% 35%,13% 10%,36% 14%)}
+@media(max-width:360px){.g-wait .g-place{flex-basis:105px}}
+#gmain{overflow:auto;max-height:50vh}
+/* Lobby has its own scrolling shelf. The style switch and open rooms stay in reach. */
+#globby{
+  --gl-ink:#203a36;--gl-sub:#526a65;--gl-line:#d7e3df;--gl-paper:#f5f8f5;--gl-card:#fff;
+  --gl-key:#176557;--gl-wash:#e4f1eb;--gl-on:#fff;--gl-gap:12px;
+  position:fixed;inset:0;z-index:98;display:grid;place-items:center;
+  background:rgba(19,38,38,.47);color:var(--gl-ink)
+}
+[data-game-appearance="anime"] #globby{
+  --gl-ink:#302648;--gl-sub:#645971;--gl-line:#e1d9ea;--gl-paper:#f8f5fa;
+  --gl-key:#704293;--gl-wash:#efe5f6
+}
+:root:is([data-theme="dark"],[data-theme="flat-dark"]) #globby{
+  --gl-ink:#f0f6f2;--gl-sub:#bdccc7;--gl-line:#405954;--gl-paper:#152725;--gl-card:#203632;
+  --gl-key:#95e0c5;--gl-on:#17322e;--gl-wash:#304b44
+}
+:root:is([data-theme="dark"],[data-theme="flat-dark"]) [data-game-appearance="anime"] #globby{
+  --gl-ink:#faf5ff;--gl-sub:#d6c9df;--gl-line:#514363;--gl-paper:#211b30;--gl-card:#2e263e;
+  --gl-key:#dcb6ff;--gl-on:#2f1645;--gl-wash:#433655
+}
+#globby .gl-shell{
+  width:min(956px,96vw);height:min(850px,92vh);height:min(850px,92dvh);border-radius:22px;
+  background:var(--gl-paper);box-shadow:0 18px 68px #071d2340;display:flex;flex-direction:column;
+  overflow:hidden;box-sizing:border-box;border:1px solid var(--gl-line)
+}
+#globby .gl-header,#globby .gl-title,#globby .game-appearance,#globby .gl-summary,#globby .gl-caption{
+  display:flex;gap:8px;align-items:center
+}
+#globby .gl-header{padding:14px 18px;background:var(--gl-card);border-bottom:1px solid var(--gl-line);gap:14px}
+#globby .gl-title{font-weight:800;font-size:20px;letter-spacing:.03em;margin:0 auto 0 0}
+#globby .gl-title svg{color:var(--gl-key)}
+#globby .gl-header .gl-memory{font-size:12px;color:var(--gl-sub)}
+#globby button,#globby input,#globby select{
+  border-radius:9px;border:1px solid var(--gl-line);box-shadow:none;background:var(--gl-card);color:var(--gl-ink);
+  padding:6px 10px;min-height:38px;font-size:13px;margin:0;min-width:0;box-sizing:border-box
+}
+#globby button{white-space:nowrap;font-weight:650}
+#globby button:hover{opacity:1;transform:none;border-color:var(--gl-key);background:var(--gl-wash)}
+#globby button:active{transform:translateY(1px)}
+#globby :is(button,input,select):focus-visible{outline:2px solid var(--gl-key);outline-offset:2px}
+#globby .gl-close{display:grid;place-items:center;width:38px;border-color:transparent;padding:0}
+#globby .gl-close:hover{border-color:var(--gl-line)}
+#globby .game-appearance{background:var(--gl-paper);border:1px solid var(--gl-line);padding:3px;border-radius:12px;gap:3px}
+#globby .game-appearance button{background:transparent;border:0;min-height:34px;padding:5px 12px}
+#globby .game-appearance button:hover{background:var(--gl-wash)}
+#globby .game-appearance button[aria-pressed="true"],#globby #glRooms button,#globby button.go:hover{
+  color:var(--gl-on);background:var(--gl-key)
+}
+#globby .game-appearance button[aria-pressed="true"]:before{
+  content:"";display:inline-block;width:8px;height:4px;border-left:2px solid;border-bottom:2px solid;
+  transform:translateY(-3px) rotate(-45deg);margin-right:7px
+}
+#globby .gl-filters{display:grid;grid-template-columns:minmax(0,1fr) 114px auto;gap:8px;padding:14px 18px 0}
+#globby .gl-filters label{display:flex;align-items:center;position:relative;color:var(--gl-sub)}
+#globby .gl-filters label>span,#globby .gl-filters svg{position:absolute;left:10px;font-size:13px;pointer-events:none}
+#globby .gl-filters input{width:100%;padding-left:36px;font-size:14px}
+#globby #glPlayers{padding-left:44px;padding-right:4px}
+#globby input::placeholder{color:var(--gl-sub);opacity:1}
+#globby .gl-summary{padding:10px 18px;font-size:13px;color:var(--gl-sub);justify-content:space-between}
+#globby #glCount{font-weight:700;color:var(--gl-ink)}
+#globby #glRooms{max-height:138px;overflow:auto;margin:0 18px 12px;flex:none;border-radius:12px;
+  background:var(--gl-card);border:1px solid var(--gl-line)}
+#globby #glRooms:empty{display:none}
+#globby #glRooms>div{display:flex;align-items:center;gap:10px;font-size:13px;padding:6px 10px}
+#globby #glRooms>div+div{border-top:1px solid var(--gl-line)}
+#globby .gl-room-name{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+#globby .gl-room-name svg{color:var(--gl-key);flex:none}
+#globby .gl-room-id,#globby .gl-room-status{font-size:12px;color:var(--gl-sub);font-variant-numeric:tabular-nums}
+#globby #glRooms button{margin-left:auto;min-width:68px}
+#globby #glRooms button:hover{box-shadow:0 0 0 2px var(--gl-card),0 0 0 4px var(--gl-key)}
+#globby #glGames{overflow:auto;padding:2px 18px 18px;overscroll-behavior:contain;scrollbar-color:var(--gl-line) transparent}
+#globby .gl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:var(--gl-gap)}
+#globby .gcard{
+  border-color:var(--gl-line);background:var(--gl-card);border-radius:14px;padding:10px;
+  gap:6px;box-shadow:0 2px 3px #13252105
+}
+#globby .gcard:hover{transform:none;box-shadow:0 3px 10px #1325210d}
+#globby .gallery-cover{margin:-10px -10px 2px;border-radius:0;aspect-ratio:2/1;background:var(--gl-wash)}
+#globby [data-game="kaituo"] img[data-gallery-cover]{object-position:center 8%}
+#globby [data-game="spy"] img[data-gallery-cover]{object-position:center 32%}
+#globby [data-game="liar"] img[data-gallery-cover]{object-position:center 22%}
+#globby [data-game="blackjack"] img[data-gallery-cover],#globby [data-game="blokus"] img[data-gallery-cover]{object-position:center top}
+/* Use the top pair of artisans and the bottom-right pilot in the two 2 × 2 sheets. */
+#globby [data-game="ludo"] img[data-gallery-cover]{object-position:center 62%;transform:scale(2.02);transform-origin:bottom right}
+#globby [data-game="uno"] img[data-gallery-cover]{object-position:left center}
+#globby .gallery-fallback{width:100%;height:100%;display:block}
+#globby .gallery-fallback[hidden]{display:none}
+#globby .gl-caption{justify-content:space-between;line-height:1.35;flex-wrap:wrap;gap:2px 4px}
+#globby .gl-caption b{font-size:15px;color:var(--gl-ink)}
+#globby .gl-caption span{font-size:12px;color:var(--gl-sub);white-space:nowrap}
+#globby .gl-desc,#globby .gl-empty{color:var(--gl-sub);font-size:12px;line-height:1.5}
+#globby .gl-empty{padding:24px 0;text-align:center;font-size:14px}
+#globby button.go{background:var(--gl-wash);border-color:transparent;color:var(--gl-key);margin-top:auto}
+#globby button.go:before{content:"";display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:6px;
+  background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat}
+@media(max-width:740px){
+  #globby{--gl-gap:9px}
+  #globby .gl-header .gl-memory{display:none}
+  #globby .gl-header{gap:8px;padding:10px 12px}
+  #globby .gl-filters{padding:10px 12px 0;grid-template-columns:minmax(0,1fr) 92px auto;gap:6px}
+  #globby .gl-summary{padding:8px 12px}
+  #globby #glGames{padding:2px 12px 12px}
+  #globby #glRooms{margin:0 12px 10px;max-height:125px}
+  #globby .gl-grid{grid-template-columns:repeat(auto-fill,minmax(144px,1fr))}
+}
+@media(max-width:520px){
+  #globby .gl-shell{height:96vh;height:96dvh;border-radius:16px}
+  #globby .gl-header{display:grid;grid-template-columns:1fr auto}
+  #globby .gl-title{font-size:18px}
+  #globby .game-appearance{grid-column:1 / -1;grid-row:2}
+  #globby .game-appearance button{flex:1;min-height:38px;font-size:14px}
+  #globby .gl-filters input{min-height:42px;font-size:16px}
+  #globby .gl-filters input::placeholder{font-size:13px}
+  #globby #glRooms>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding:7px 10px}
+  #globby #glRooms button{grid-column:2;grid-row:1 / 3;min-height:42px}
+  #globby .gl-room-status{padding-left:24px}
+  #globby .gl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #globby .gcard{padding:9px;gap:5px}
+  #globby .gallery-cover{margin:-9px -9px 2px}
+  #globby .gl-caption b{font-size:14px}
+  #globby button.go{min-height:40px}
+}
+@media(max-width:375px){
+  #globby .gl-filters{grid-template-columns:minmax(0,1fr) 81px auto}
+  #globby #glClear{padding-inline:6px;font-size:12px}
+  #globby .gl-filters label>span{left:6px}
+  #globby #glPlayers{padding-left:36px}
+  #globby .gl-filters svg{display:none}
+  #globby #glQuery{padding-left:7px}
+  #globby .gl-caption span{font-size:11px}
+}
+@media(max-height:560px){
+  #globby .gl-shell{display:block;overflow:auto}
+  #globby #glRooms,#globby #glGames{overflow:visible;max-height:none}
+}
 
 /*@@LIAR_CSS@@*/
 /*@@SPY_WEB_CSS@@*/
@@ -887,7 +1072,7 @@ body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
     <div id="roster"></div>
     <h2>机器人</h2>
     <div id="bots"></div>
-    <h2>桌游<span class="add" title="游戏大厅" onclick="gameLobby()">🎮</span></h2>
+    <h2><button type="button" class="g-open-lobby" title="游戏大厅" onclick="gameLobby()">@@UX_ICON_game@@ 桌游大厅</button></h2>
     <div id="games"></div>
     <h2>朋友圈<span id="momDot" class="momdot" style="display:none"></span></h2>
     <div class="item" onclick="openMoments()"><span class="dot"></span>看看大家的动态</div>
@@ -4195,6 +4380,18 @@ const GART={
   ninja:["#33415a","#1d2736",'<g stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"><path d="M24 42 V20 M24 28 L12 18 M24 28 L36 18 M24 20 l6 8 M24 20 l-6 8"/></g><circle cx="24" cy="20" r="4.5" fill="none" stroke="#efca63" stroke-width="2.4"/><path d="M18 14 a6 6 0 0 1 12 0" fill="#efca63" stroke="none" opacity=".7"/>'],
   coc:["#1f5236","#123022",'<g fill="none" stroke="#fff" stroke-linecap="round"><path d="M12 18 L20 26 L32 14 M16 34 h20 M14 30 q6 5 12 0 M26 10 a4 4 0 0 1 0 8 a4 4 0 0 1 0 -8" stroke-width="2.4"/></g><circle cx="24" cy="24" r="12" fill="none" stroke="#efca63" stroke-width="1.6" stroke-dasharray="2 3"/><circle cx="38" cy="35" r="2.6" fill="#efca63"/>'],
 };
+// The room icon is read at 20 px. Use distinct silhouettes even when the gallery is absent.
+Object.assign(GART,{
+  xiangqi:["#bd5634","#852b1c",'<circle cx="24" cy="24" r="17" fill="#ffe3ad"/><text x="24" y="33" font-family="serif" font-weight="bold" font-size="23" text-anchor="middle" fill="#8d2015">帥</text>'],
+  chess:["#526578","#23344b",'<path d="M13 35q1-9 10-14l-8 3-6-5L23 9l3-5 3 6q12 3 9 25M11 37h28v4H11z" fill="#fff1d0"/><circle cx="22" cy="15" r="2" fill="#283542"/>'],
+  go:["#c69757","#986838",'<path d="M15 5v38M32 5v38M5 15h38M5 32h38" stroke="#57391c" stroke-width="2"/><circle cx="15" cy="15" r="9" fill="#191b22"/><circle cx="32" cy="32" r="9" fill="#fff8df"/>'],
+  shogi:["#704325","#46291e",'<path d="M9 39l3-26 12-7 12 7 3 26z" fill="#ffdb9a"/><text x="24" y="33" font-family="serif" font-size="21" font-weight="bold" fill="#44251c" text-anchor="middle">王</text>'],
+  junqi:["#397266","#23483f",'<path d="M13 40V8" stroke="#fff6ce" stroke-width="4"/><path d="M15 10h23l-6 8 6 8H15" fill="#f06a4e"/><path d="M23 12l2 4 5 1-4 3 1 4-4-2-4 2 1-4-4-3 5-1z" fill="#ffdc81"/>'],
+  dou:["#ca7746","#9b4325",'<g fill="#fff3c7"><ellipse cx="10" cy="19" rx="4" ry="5"/><ellipse cx="19" cy="12" rx="4" ry="6"/><ellipse cx="29" cy="12" rx="4" ry="6"/><ellipse cx="38" cy="19" rx="4" ry="5"/><path d="M12 30q12-21 24 0 6 13-12 8-18 5-12-8"/></g>'],
+  balatro:["#844a98","#412257",'<path d="M8 17l9 5 7-13 7 13 9-5-5 16H13z" fill="#ffdb80"/><path d="M24 9v24H13L8 17l9 5z" fill="#ffc0b9"/><g fill="#fff"><path d="M14 35h20v4H14z"/><circle cx="8" cy="16" r="3"/><circle cx="24" cy="9" r="3"/><circle cx="40" cy="16" r="3"/></g>']
+});
+GART.go_solo=GART.go;
+GART.balatro_solo=GART.balatro;
 GART.gomoku_solo=GART.gomoku;
 GART.tile2048=["#d99448","#a86831",'<rect x="7" y="7" width="34" height="34" rx="6" fill="#f5e9d0"/><text x="24" y="29" font-size="14" fill="#805021" font-weight="800" text-anchor="middle" font-family="Segoe UI,Arial">2048</text>'];
 function gArt(name,size){
@@ -4273,7 +4470,7 @@ function gameAPI(op,extra,quiet){
 function renderGames(){                        // 侧栏房间速览
   const box=$("#games");if(!box)return;box.innerHTML="";
   if(!(state.grooms||[]).length){
-    box.innerHTML="<div class='item' style='color:var(--dim)'>暂无房间，点 🎮 开局</div>";return}
+    box.innerHTML="<div class='item' style='color:var(--dim)'>暂无房间，点「桌游大厅」开局</div>";return}
   state.grooms.forEach(r=>{
     const m=state.gmeta[r.game]||{};
     const st={created:"等待",playing:"对局中",ended:"已结束"}[r.status]||r.status;
@@ -4302,29 +4499,376 @@ function setGameAppearance(mode){
 try{setGameAppearance(localStorage.getItem(GAME_APPEARANCE_KEY));}
 catch(e){setGameAppearance("plain");}
 // ---- 大厅 ----
+// Small still lifes for the shelves, in the same 2:1 frame as the painted covers.
+// All paths and text come from the fixed motifs below, never from room or user data.
+function lobbyMiniature(name,mode){
+  const comic=mode==="anime",solo=name.endsWith("_solo");
+  const [ink,red,jade,gold,blue,paper,wood]=comic?
+    ["#25203f","#f24167","#148a83","#ffce50","#5442ab","#fffdf0","#eba6af"]:
+    ["#26394a","#bd4739","#176557","#f2b859","#3069a1","#fff8e5","#eac186"];
+  const shape=(d,c,stroke="none",w=2)=>`<path d="${d}" fill="${c}" stroke="${stroke}" stroke-width="${w}"/>`;
+  const line=(d,c=ink,w=2)=>shape(d,"none",c,w);
+  const dot=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+  const rect=(x,y,w,h,c,r=4)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`;
+  const group=(x,y,a,art)=>`<g transform="translate(${x} ${y}) rotate(${a})">${art}</g>`;
+  const label=(x,y,t,c,s)=>`<text x="${x}" y="${y}" fill="${c}" font-size="${s}" font-weight="900" text-anchor="middle" font-family="Arial,sans-serif">${t}</text>`;
+  const stamp=(x,y,a,t,c,bg=paper)=>group(x,y,a,rect(-18,-24,36,53,"#13273744")+rect(-18,-27,36,53,bg)+
+    label(0,7,t,c,t.length>2?16:22)+dot(-12,-20,2,c)+dot(12,19,2,c));
+  const coin=(x,y,r,c)=>dot(x,y+3,r,"#1b262e55")+dot(x,y,r,c)+dot(x-r*.33,y-r*.35,r*.22,"#ffffff4d");
+  const fan=(a,b,c)=>stamp(58,48,-19,a,red)+stamp(90,40,-2,b,ink)+stamp(122,47,16,c,jade);
+  const rays=()=>Array.from({length:12},(_,i)=>group(90,45,i*30,shape("M0 -18L-6 -115H9Z","#ffffff2e"))).join("");
+  const crown=shape("M-19 -10L-9 -3L0 -16L9 -3L19 -10L14 10H-14Z",gold,ink)+line("M-12 6h24",paper,3);
+  let bg="#bcd8ce",art="";
+  // A miniature of the actual playing pieces in the themed rooms.
+  if(comic){
+    const sparkle=shape("M0 -9L2 -2L8 0L2 2L0 9L-2 2L-8 0L-2 -2Z",paper);
+    const star=shape("M0 -10L3 -3L10 -3L5 2L6 9L0 6L-6 9L-5 2L-10 -3L-3 -3Z",gold,"#fff2bf",1.5);
+    const moon=shape("M4 -9A10 10 0 1 0 9 5A9 9 0 0 1 4 -9Z",gold);
+    const aqua="#80f6f2",pink="#f85e9e";
+    switch(name){
+      case "onewolf":{
+        bg="#3b2b67";
+        const back=rect(-23,-31,46,62,gold,5)+rect(-21,-29,42,58,blue,4)+moon;
+        art=group(54,47,-17,back)+group(127,47,16,back)+
+          group(90,45,7,shape("M-28 0Q-34 -15 -30 -32Q-18 -30 -9 -19Q0 -22 9 -19Q18 -31 30 -32Q34 -15 28 0Q36 21 0 33Q-36 21 -28 0Z",paper,aqua,3)+
+            shape("M-25 -25L-15 -16L-23 -10ZM25 -25L15 -16L23 -10ZM0 -16L6 -8L0 0L-6 -8Z",pink)+
+            shape("M-24 -3Q-11 -1 -7 7Q-20 10 -24 -3M24 -3Q11 -1 7 7Q20 10 24 -3M-5 14Q0 10 5 14L0 19Z",ink)+
+            line("M-21 12L-15 11M-18 17L-13 15M21 12L15 11M18 17L13 15",pink,2.5))+
+          group(20,18,0,sparkle)+group(161,66,0,sparkle);
+        break;
+      }
+      case "werewolf":
+        bg="#241938";
+        art=dot(90,42,39,"#b62c5f")+shape("M59 24Q76 25 84 37Q67 39 59 24M121 24Q104 25 96 37Q113 39 121 24",gold)+
+          shape("M0 77L20 17L33 57L43 38L63 70L82 53L96 66L109 49L121 63L137 25L151 49L160 19L180 76V90H0Z","#50326b")+
+          rect(0,72,180,18,ink,0)+
+          group(51,51,-12,shape("M-9 -26H9V-18H6V-10A20 20 0 1 1 -6 -10V-18H-9Z","#20796e",aqua,3)+
+            line("M-8 8H8M0 0V16",paper,4)+line("M-6 -20H6",gold,4))+
+          group(127,51,12,shape("M-9 -26H9V-18H6V-10L23 20L20 25H-20L-23 20L-6 -10V-18H-9Z","#8647ae","#f5b1ff",3)+
+            line("M-6 5L6 17M6 5L-6 17",paper,4)+line("M-6 -20H6",gold,4));
+        break;
+      case "tictactoe":{
+        bg="#533569";
+        const wand=line("M0 -24V29","#ffe077",9)+line("M0 -24V29",pink,4)+
+          group(0,-29,0,star+dot(0,0,3,pink))+group(0,29,0,sparkle);
+        art=shape("M0 0H108L70 90H0Z","#aa4385")+line("M108 0L70 90M0 19H180M0 70H180","#ffe7c940",4)+
+          group(48,47,-6,group(0,0,-45,wand)+group(0,0,45,wand)+shape("M-8 0L0 -8L8 0L0 8Z",paper,pink))+
+          dot(128,49,29,"#fff3a3")+dot(128,49,26,"#59cfeb")+dot(128,49,18,bg)+
+          line("M107 45Q110 34 119 30M141 66L146 62",paper,3)+
+          shape("M128 26Q101 -2 107 31L128 25Q154 38 149 10Z","#6796fa",paper)+group(128,18,0,moon)+
+          group(153,53,0,sparkle)+group(15,48,0,sparkle);
+        break;
+      }
+      case "halma":{
+        bg="#282057";
+        art=dot(87,46,60,"#413981")+line("M90 -4L119 85L40 26H140L61 85Z","#8872bf")+
+          line("M8 76Q75 18 156 14T64 75Q-11 96 8 76Z","#dbb6ff",1.5);
+        const gems=[[26,45,"#b55a0c","#ffa928",sparkle],[69,30,"#ad2068","#ff628d",star],
+          [112,60,"#333095","#719dff",moon],[151,38,"#097781","#24ceb1",sparkle]];
+        for(const [x,y,shade,tone,mark] of gems)art+=group(x,y,0,dot(0,4,20,ink)+dot(0,0,20,"#ffdf96")+
+          dot(0,0,18,shade)+dot(1,3,15,tone)+line("M-13 -6Q-10 -12 -4 -13M8 12L11 9",paper,3)+mark);
+        break;
+      }
+      case "checkers":{
+        bg="#ffebcd";
+        const board=Array.from({length:6},(_,i)=>rect(i*44-28,0,22,22,jade,0)+rect(i*44-6,22,22,22,jade,0)).join("");
+        art=group(-8,0,-10,board+group(0,44,0,board)+group(0,88,0,board));
+        const disc=c=>dot(0,4,32,ink)+dot(0,0,32,gold)+dot(0,0,30,c)+
+          '<circle r="26" fill="none" stroke="#ffe8ad" stroke-width="2" stroke-dasharray="2 4"/>';
+        art+=group(55,42,-10,disc("#c02542")+shape("M-21 -19L-5 -12H5L21 -19L19 4Q15 12 0 20Q-15 12 -19 4Z",paper)+
+          shape("M-16 -4Q-5 -4 -4 6Q-13 5 -16 -4M16 -4Q5 -4 4 6Q13 5 16 -4M0 -11L4 -5L0 0L-4 -5Z",red)+dot(0,10,3,ink))+
+          group(125,47,9,disc(ink)+shape("M-18 -18L-6 -10H6L18 -18V-3Q25 17 0 17Q-25 17 -18 -3Z",ink,paper)+
+          line("M-19 6l-5 -1M19 6l5 -1M-18 10l-5 1M18 10l5 1",paper)+
+          shape("M-14 -2Q-5 -4 -4 5Q-12 6 -14 -2M14 -2Q5 -4 4 5Q12 6 14 -2M-3 8H3L0 12Z",gold));
+        break;
+      }
+      case "xiangqi":{
+        bg="#332450";
+        art=shape("M0 47L31 18L49 38L62 28L107 68L156 12L180 30V90H0Z","#655898")+
+          shape("M0 56Q42 38 93 54T180 52V90H0Z","#386493")+
+          line("M0 66H83M31 78H67M126 64H180M100 73H151","#719cca",2)+
+          dot(146,17,14,"#ffe9b9");
+        for(const [x,y,a,t,shade,tone] of [[56,39,-11,"将","#17316f","#318eac"],[119,50,8,"帅","#a30e43","#f4446b"]]){
+          art+=group(x,y,a,shape("M0 -32L22 -23L32 0L22 23L0 32L-22 23L-32 0L-22 -23Z",shade,gold,3)+
+            shape("M-29 0L-21 -21L0 -30L21 -21Z",tone)+label(0,11,t,"#fff2bb",31)+
+            shape("M-5 -26L0 -31L5 -26L0 -21Z",paper,gold));
+        }
+        break;
+      }
+      case "chess":
+        bg="#203067";
+        art=shape("M0 0H104L73 90H0Z","#8b3071")+line("M104 0L73 90",paper,3)+
+          shape("M34 69L42 47L35 42L24 19L44 30L55 7L67 30L86 19L76 42L69 47L77 69Z","#321d47",pink,3)+
+          line("M42 45H69M36 67H74",gold,3)+shape("M55 29L60 35L55 41L50 35Z",gold)+
+          shape("M97 69L119 43L106 49L92 37L110 22L106 8L124 16L132 5L140 19L156 23L149 33L161 41L148 45L153 69Z",paper,aqua,3)+
+          shape("M114 28L124 26L116 33ZM129 23L148 28L140 35L150 41L138 43L146 65L134 66L123 46L134 39L124 35Z",ink)+
+          line("M29 70H80",pink,5)+line("M95 70H155",aqua,5)+rect(0,76,180,14,ink,0)+
+          [0,40,80,120,160].map(x=>rect(x,76,20,14,paper,0)).join("");
+        break;
+      case "go":case "go_solo":{
+        const stone=(x,y,b)=>group(x,y,0,dot(0,3,15,ink)+dot(0,0,15,b?aqua:"#ffe3a0")+
+          dot(0,0,13,b?"#292253":paper)+(b?shape("M3 -9A9 9 0 1 0 9 3A8 8 0 0 1 3 -9Z",aqua):
+            shape("M0 -10L3 -3L10 0L3 3L0 10L-3 3L-10 0L-3 -3Z","#c13d74")));
+        bg=solo?"#185578":"#483886";
+        if(solo){
+          art=line("M106 0V90M148 0V90M82 24H180M82 65H180","#5aa1c9")+
+            stone(106,24,true)+stone(148,24,false)+stone(148,65,true)+stone(106,65,false)+
+            line("M47 26L41 13",aqua,4)+dot(41,11,6,gold)+rect(5,38,84,22,pink,9)+
+            rect(12,24,70,52,paper,17)+rect(17,29,60,39,ink,15)+
+            line("M29 47l5 -5l5 5M56 47l5 -5l5 5M43 54q4 5 8 0",aqua,3)+line("M24 54l6 1M65 55l6 -1",pink,3);
+        }else{
+          art=dot(132,25,20,"#ffe4ae")+dot(138,20,18,bg)+
+            shape("M0 57L38 10L71 42L95 23L143 65L180 41V90H0Z","#8772bd")+
+            shape("M0 75L34 52L52 64L112 35L128 48L165 31L180 48V90H0Z","#2d2562")+
+            line("M21 23H159M0 57H180M21 23V90M55 23V90M89 23V90M123 23V90M157 23V90","#bda9df",1)+
+            stone(55,23,true)+stone(89,23,false)+stone(21,57,true)+stone(55,57,false)+stone(89,57,false)+stone(123,57,true);
+        }
+        break;
+      }
+      case "shogi":{
+        bg="#74447e";
+        art=dot(88,54,54,"#ffa5a2")+shape("M0 73Q42 61 76 36L97 36Q134 68 180 74V90H0Z","#41255b")+
+          shape("M54 52L76 36H97L116 54L94 46L83 55L74 46Z",paper)+
+          line("M0 70H23M4 61H47M147 25H180M157 34H180","#ffeca7",3);
+        for(const [x,y,a,t,face,c,m] of [[53,50,-12,"玉","#bdfafa","#342054",moon],[125,42,12,"飛","#ffd7ee","#791348",star]]){
+          art+=group(x,y,a,shape("M0 -34L22 -24L28 28H-28L-22 -24Z",face,gold,3)+
+            line("M-23 21L-17 -19L-10 -23M23 21L17 -19L10 -23",c)+label(0,15,t,c,29)+
+            '<g transform="translate(0 -23) scale(.6)">'+m+'</g>');
+        }
+        break;
+      }
+    }
+  }
+  const custom=art!=="";
+  if(!custom)switch(name.replace(/_solo$/,"")){
+    case "tile2048":
+      bg="#f4d3a1";
+      art=[[-16,"2",paper],[-5,"4",gold],[10,"8",red]].map(([angle,n,c],i)=>
+        group(50+40*i,50-6*i,angle,rect(-22,-18,44,45,"#7d4828")+rect(-22,-22,44,44,c,6)+label(0,11,n,i===2?paper:ink,32))).join("");break;
+    case "go":case "gomoku":{
+      const go=name==="go"||name==="go_solo";
+      bg=go?"#955b39":"#995b31";
+      let board=rect(-14,-24,208,141,wood);
+      for(let x=0;x<=180;x+=18)board+=line("M"+x+" -24v146","#946238",1);
+      for(let y=-9;y<=99;y+=18)board+=line("M-14 "+y+"h209","#946238",1);
+      const stones=go?[[2,1],[3,2],[4,2],[5,1],[6,1],[6,2],[5,3],[4,3],[3,3],[2,2],[7,2],[7,3]]:
+        [[3,2],[4,2],[5,2],[6,2],[7,2],[4,1],[5,3],[6,3],[3,1]];
+      stones.forEach(([x,y],i)=>board+=coin(x*18,y*18+9,8,i<(go?6:5)?ink:paper));
+      art=group(0,solo?12:-12,solo?-8:8,board);
+      if(solo)art+=group(151,64,0,rect(-16,-13,32,26,ink,9)+dot(-6,0,3,paper)+dot(6,0,3,paper)+line("M0 -13v-7",ink)+dot(0,-20,4,red));
+      break;
+    }
+    case "tielu":
+      bg="#98c5cb";
+      art=shape("M0 52L34 15L72 43L119 8L180 47V90H0Z","#6c9692")+
+        shape("M0 60L66 27L124 47L147 26L180 44V90H0Z","#386159")+
+        rect(0,68,180,22,"#254853",0)+line("M0 71h180",gold,3)+
+        rect(17,40,54,22,red,2)+rect(16,37,56,5,ink)+rect(21,43,46,8,paper,1)+
+        line("M31 42v10M44 42v10M56 42v10",red,3)+rect(76,27,29,36,red)+rect(72,23,37,6,ink)+
+        rect(82,32,16,13,paper,2)+rect(106,39,42,24,ink)+rect(127,27,9,14,ink)+rect(124,24,15,5,ink)+
+        dot(148,44,4,gold)+dot(126,16,5,paper)+dot(116,10,8,paper)+dot(101,5,10,paper)+
+        [26,60,90,118,138].map(x=>coin(x,63,x===90?10:6,ink)+dot(x,63,3,gold)).join("");break;
+    case "azul":
+      bg="#8db7b3";
+      art=[blue,red,jade].map((c,i)=>{
+        let tile=rect(-24,-20,48,48,"#234b50")+rect(-24,-24,48,48,paper)+rect(-21,-21,42,42,c,2);
+        for(let j=0;j<4;j++)tile+=group(0,0,90*j,shape(i===1?"M0 0Q-13 -13 0 -19Q13 -13 0 0":"M0 0Q3 -18 18 -18Q18 -3 0 0",paper));
+        return group(41+49*i,i===1?37:49,i===1?-7:10,tile+dot(0,0,6,gold));
+      }).join("");break;
+    case "gemcity":
+      bg="#375864";
+      art=[69,62,55].map(y=>group(131,y,0,rect(-20,-6,40,11,"#a56d39")+
+        '<ellipse rx="20" ry="7" cy="-5" fill="#f3c465" stroke="#ffe5a3" stroke-width="2"/>')).join("")+
+        shape("M26 34L48 13H95L116 34L71 78Z","#187564",paper)+
+        shape("M26 34L48 13H95L116 34Z","#7ad6ad")+
+        shape("M55 34L71 13L87 34L71 78Z","#37b593")+
+        line("M26 34H116M48 13L71 78L95 13M55 34L71 13L87 34",paper)+
+        shape("M128 24L132 11L136 24L147 28L136 32L132 43L128 32L117 28Z",paper);break;
+    case "guess_number":bg="#a8c6db";art=fan("1","?","100");break;
+    case "calc24":bg="#eacc98";art=stamp(45,49,-19,"6",jade)+stamp(75,40,-7,"×",ink)+stamp(105,41,6,"4",blue)+stamp(135,49,19,"24",paper,red);break;
+    case "uno":bg="#d3d8bd";art=stamp(58,47,-20,"5",paper,red)+stamp(90,40,-2,"5",paper,jade)+stamp(122,46,16,"+2",paper,blue);break;
+    case "blackjack":bg="#39766e";art=stamp(68,44,-15,"A",ink)+stamp(106,43,12,"K",red)+coin(137,64,12,gold)+dot(137,64,8,red);break;
+    case "matchpairs":bg="#9bc5cd";art=stamp(67,45,-14,"7",ink)+stamp(111,44,12,"7",red);break;
+    case "rummikub":bg="#345168";art=stamp(58,45,-6,"7",red)+stamp(94,44,0,"8",red)+stamp(130,45,6,"9",red)+rect(24,70,132,8,wood);break;
+    case "davinci":bg="#94afba";art=stamp(58,47,-15,"3",paper,ink)+stamp(90,41,-2,"?",ink)+stamp(122,47,15,"7",paper,ink);break;
+    case "siji":bg="#aec5ae";art=fan("春","夏","秋");break;
+    case "liar":bg="#784739";art=stamp(60,45,-14,"Q",red)+stamp(90,40,1,"Q",ink)+stamp(120,46,11,"?",paper,jade);break;
+    case "balatro":
+      bg=solo?"#774c65":"#57737f";
+      art=solo?stamp(90,45,-9,"★",paper,red)+coin(55,59,13,blue)+coin(125,48,13,gold)+label(125,55,"×",ink,20):
+        stamp(58,49,-17,"J",ink)+stamp(90,42,6,"★",paper,red)+stamp(122,51,17,"J",jade);
+      art+=group(90,19,-5,crown);break;
+    case "coc":
+      bg="#405a5d";art=shape("M54 39L90 7L126 39L90 82Z",jade,paper)+
+        line("M54 39L90 61L126 39L90 28ZM90 7V28M90 61V82",paper)+label(90,49,"00",paper,15);break;
+    case "spy":
+      bg="#aca2c4";
+      art=stamp(65,46,-13,"?",red)+dot(105,37,22,ink)+dot(105,37,17,paper)+
+        line("M121 53l22 22",ink,10)+line("M97 39q-1 -8 9 -10","#93bdb8",5)+dot(105,37,5,ink);break;
+    case "tictactoe":
+      bg="#354b58";art=line("M72 7v76M108 7v76M35 32h110M35 58h110",paper,3);
+      for(let i=0;i<3;i++)art+=group(54+i*36,19+26*i,0,line("M-8 -8L8 8M8 -8L-8 8",gold,4));
+      art+=dot(90,19,10,paper)+dot(90,19,6,bg)+dot(54,45,10,paper)+dot(54,45,6,bg);break;
+    case "connect4":case "othello":case "checkers":{
+      const four=name==="connect4",flip=name==="othello";
+      bg=four?blue:flip?jade:"#784739";
+      let board="";
+      for(let i=0;i<40;i++){
+        const x=i%8,y=Math.floor(i/8),dx=12+x*22,dy=1+y*22;
+        if(four){board+=dot(dx,dy,9.5,"#183451");if(y>2||i===17||i===19||i===13||i===20||i===12||i===21)board+=coin(dx,dy,9,(x+y)%3?red:gold);}
+        else if(flip){board+=rect(dx-10,dy-10,20,20,"#32866e",0);if(x>=2&&x<=5&&y>=1&&y<=3)board+=coin(dx,dy,9,(x+y)%3?paper:ink);}
+        else if((x+y)%2)board+=rect(dx-11,dy-11,22,22,wood,0);
+        else if(y!==2||x===4)board+=coin(dx,dy,10,y<2?ink:red)+dot(dx,dy,7,y<2?"#415570":"#d96955");
+      }
+      art=group(0,0,0,board);break;
+    }
+    case "xiangqi":
+      bg=wood;art=line("M0 24h180M0 69h180M24 0v90M66 0v90M114 0v90M156 0v90","#9f6c40");
+      for(const [x,y,a,t,c] of [[61,39,-12,"車",ink],[112,50,11,"馬",red]])art+=group(x,y,a,coin(0,0,26,"#9e5c2e")+dot(0,0,25,paper)+dot(0,0,22,c)+dot(0,0,20,paper)+label(0,10,t,c,27));
+      break;
+    case "shogi":case "junqi":{
+      const shogi=name==="shogi";bg=shogi?"#d9a366":"#426b57";
+      for(const [x,y,a,t,c] of [[61,42,-10,shogi?"王":"司令",ink],[115,49,12,shogi?"歩":"军旗",red]])art+=group(x,y,a,
+        shape(shogi?"M-23 25L-19 -20L0 -28L19 -20L23 25Z":"M-22 -26H22V25H-22Z",paper,"#895c37")+(shogi?label(0,10,t,c,28):label(0,-4,t[0],c,19)+label(0,17,t[1],c,19)));
+      break;
+    }
+    case "chess":
+      bg="#82a1b7";art=shape("M0 65H180V90H0Z",ink)+[10,70,130].map(x=>rect(x,65,30,25,paper,0)).join("")+
+        shape("M41 70H86L81 61H77L70 35L78 21H48L56 35L49 61H45Z",paper,ink)+line("M63 6v15M56 12h14",ink,4)+
+        shape("M91 70L99 61Q97 52 117 41L106 40L94 47L89 36L108 18L107 8L122 16Q140 25 132 62L139 70Z",ink)+dot(109,28,2.6,paper);break;
+    case "kalah":bg="#cd905b";art=rect(5,7,170,77,"#93502f",18);
+      for(let i=0;i<12;i++){
+        const x=31+24*(i%6),y=i<6?29:61;
+        art+=dot(x,y,11,"#522e24")+coin(x-3,y-3,4,gold)+coin(x+4,y,4,i%2?jade:paper);
+      }break;
+    case "halma":
+      bg="#347b80";art=shape("M90 4L124 65H56Z",paper)+shape("M90 86L56 25H124Z",paper);
+      for(let i=0;i<6;i++)art+=group(90,45,i*60,coin(0,-31,7,[red,gold,jade,blue,red,gold][i])+coin(-5,-20,5,ink)+coin(5,-20,5,ink));
+      break;
+    case "blokus":
+      bg="#c4d4cf";art=group(8,-6,-2,[[3,2,0],[2,2,0],[2,1,0],[2,3,0],[4,1,0],[5,1,0],[5,4,1],[5,3,1],[5,2,1],[4,3,1],[6,2,2],[7,2,2],[7,3,2],[7,1,2]].map(([x,y,i])=>
+        rect(x*17,y*17+3,16,16,ink,2)+rect(x*17,y*17,16,16,[red,blue,gold][i],2)).join(""));break;
+    case "ludo":bg="#a3c9dc";
+      art=line("M7 69Q90 104 96 25",paper,3)+group(100,40,43,shape("M0 -40Q6 -38 6 -11L36 9V16L5 8L4 23L14 30V35L0 32L-14 35V30L-4 23L-5 8L-36 16V9L-6 -11Q-6 -38 0 -40Z",red,paper,3)+line("M-3 -19h6",ink,4));break;
+    case "rps":
+      bg="#7cad9b";
+        art=group(43,49,-9,shape("M-22 10L-16 -13L5 -24L22 -6L18 17L-6 21Z",ink)+shape("M-16 -13L5 -24L22 -6L-2 1Z","#586b78"))+
+          group(91,42,8,dot(-11,18,10,red)+dot(11,18,10,red)+dot(-11,18,5,bg)+dot(11,18,5,bg)+line("M-8 12L14 -23M8 12L-14 -23",paper,5)+dot(0,0,4,ink))+
+          group(137,43,16,rect(-18,-24,36,51,paper)+line("M-10 -10h20M-10 -1h20M-10 8h10",blue));
+      break;
+    case "yahtzee":
+      bg="#7cad9b";
+      for(let i=0;i<3;i++)art+=group(48+i*42,i===1?34:51,i===1?12:-11,rect(-19,-16,38,39,"#bdaf94",7)+rect(-19,-19,38,38,paper,7)+[[0,0],[-10,-10],[10,10],[10,-10],[-10,10]].slice(0,1+i*2).map(([x,y])=>dot(x,y,i?3.7:6,i?ink:red)).join(""));
+      break;
+    case "lovelove":
+      bg="#cf9c91";art=group(90,45,-9,rect(-42,-27,84,55,paper)+line("M-42 -23L0 6L42 -23","#b37a59")+coin(0,4,13,red)+label(0,10,"♥",paper,16));break;
+    case "halloween":
+      bg="#b9d59b";art=shape("M54 54Q56 25 84 25H96Q125 25 126 54Z",gold,ink)+line("M90 25V14M83 14h14",ink,5)+rect(48,56,84,10,ink)+dot(51,60,13,red)+dot(130,58,14,red)+line("M129 46q3 -10 12 -8M51 48q-2 -8 -9 -7",jade,5);break;
+    case "drawguess":
+      bg="#ebc291";art=group(79,45,-9,rect(-44,-32,88,64,paper)+dot(-20,-12,9,gold)+shape("M-40 20L-4 -4L6 4L22 -10L38 20Z",jade))+
+        group(119,45,33,rect(-6,-37,12,62,red)+shape("M-6 25L0 40L6 25Z",wood)+dot(0,38,2,ink));break;
+    case "betrayal":
+      bg="#57516c";
+        art=dot(118,31,27,paper)+shape("M0 81L57 68V37L48 42L76 14L94 34V18H112V46H123V74L180 85V90H0Z",ink)+rect(72,44,10,14,gold,1)+rect(99,52,9,10,gold,1);break;
+    case "onewolf":
+      bg="#3c516a";
+      art=dot(120,36,30,paper)+dot(106,25,27,bg)+
+        shape("M38 88L51 70L47 72L57 54L52 55L57 44L47 22L69 34L75 31L95 16L102 21L97 31L82 38L102 39L94 46L79 51L91 66L85 65L101 88Z",ink)+
+        shape("M52 27L68 37L60 38ZM65 43L75 38L72 43Z",gold)+
+        shape("M80 51L66 60L76 59L71 72L85 66L94 84L80 53",paper)+
+        line("M108 18l3 -5M113 23l7 -2",gold,2.5)+dot(96,21,4,"#101623");break;
+    case "werewolf":
+      bg="#462d45";
+      art=dot(90,45,41,"#d95443")+
+        shape("M0 88L15 22L27 54L36 37L49 72L64 55L80 66L94 48L101 56V41H109V63L118 70L134 53L142 60L157 29L180 85V90H0Z",ink)+
+        rect(91,65,7,9,gold,1)+rect(61,69,6,7,gold,1)+rect(130,71,6,6,gold,1)+
+        shape("M51 23Q75 27 83 39Q61 42 51 23M129 23Q105 27 97 39Q119 42 129 23",ink)+
+        line("M63 32l9 3M117 32l-9 3",gold,3);break;
+    case "dou":{
+      bg="#9abf96";
+      art=shape("M0 33Q30 22 61 35T121 35T180 35V59Q151 49 121 59T61 59T0 59Z","#4a8c9e")+
+        line("M0 42l14 -3M157 44l17 -4M19 52l14 -3M140 55l12 -2",paper)+
+        [63,117].map(x=>dot(x,24,12,ink)+dot(x,24,8,wood)).join("")+
+        rect(56,16,68,60,gold,25)+shape("M56 38L72 42L56 46ZM124 38L108 42L124 46ZM83 16H97L90 34Z",ink)+
+        dot(77,47,4,ink)+dot(103,47,4,ink)+dot(82,62,13,paper)+dot(98,62,13,paper)+
+        shape("M82 55L90 63L98 55Z",ink)+line("M71 59L48 54M71 64L49 68M109 59L132 54M109 64L131 68",ink);
+      break;
+    }
+    case "nimmt":
+      bg="#84b6a9";
+      art=shape("M76 38Q45 37 43 11Q33 53 72 55M104 38Q135 37 137 11Q147 53 108 55",paper)+
+        shape("M58 20L79 29H101L122 20L118 50L90 79L62 50Z","#904e2c",ink)+
+        line("M72 43l9 4M108 43l-9 4",paper,4)+shape("M75 54L90 74L105 54Z",paper)+dot(90,60,4,ink);break;
+    case "chengzhu":
+      bg="#98bdcd";art=dot(126,23,14,paper)+shape("M0 52Q50 31 109 69Q138 42 180 38V90H0Z",jade)+
+        shape("M44 68V31H56V40H67V31H76V56H104V20H113V29H124V20H135V68Z",paper)+
+        shape("M82 68V49H74L90 30L106 49H98V68Z",red)+rect(52,47,8,13,ink,1)+rect(111,38,8,13,ink,1)+
+        group(90,20,0,crown);break;
+    case "kaituo":
+        bg="#618e96";
+        art=[jade,gold,"#b75e3d"].map((c,i)=>group(44+i*46,i===1?34:58,0,
+          shape("M-27 0L-14 -23H14L27 0L14 23H-14Z",c,paper)+dot(0,0,13,paper)+label(0,6,[5,8,6][i],ink,17))).join("");
+      break;
+    case "lingdi":
+        bg="#92b48b";
+        art=group(46,48,-12,rect(-28,-28,56,56,jade)+line("M-28 -6Q6 -6 0 28",wood,8))+
+          group(120,42,12,rect(-28,-28,56,56,jade)+line("M0 -28V28",wood,8))+
+          group(95,50,0,dot(0,-16,10,red)+shape("M-24 0Q0 -24 24 0L15 6L20 23H7L0 12L-8 23H-20L-14 6Z",red));
+      break;
+    case "gongfang":
+      bg="#98bdcd";art=group(90,46,28,rect(-6,-21,12,59,"#80482f")+rect(-32,-27,64,23,ink)+rect(-23,-23,39,4,"#75919b"))+coin(46,63,12,gold)+coin(135,40,11,gold);
+      break;
+    case "bolan":
+      bg="#98bdcd";art=group(90,50,0,rect(-39,-15,78,40,red)+rect(-39,-18,78,15,paper)+line("M-24 -10h48",ink,4)+group(-2,-28,9,rect(-16,-12,32,31,paper)+line("M-8 0l6 6L9 -6",jade,4)));
+      break;
+    case "avalon":
+      bg="#98bdcd";art=group(90,47,-4,shape("M-29 -27Q0 -42 29 -27V-5Q29 21 0 33Q-29 21 -29 -5Z",blue,paper,3)+crown);
+      break;
+    case "ninja":
+      bg="#81859c";art=group(90,46,-15,[0,90,180,270].map(a=>group(0,0,a,shape("M-17 0Q-2 -17 0 -38L17 0Z",ink))).join("")+dot(0,0,10,paper)+dot(0,0,6,bg));break;
+    default:art=stamp(90,45,-10,"?",ink);
+  }
+  const layer=comic&&!custom?rays():"";
+  if(comic&&!custom){
+    const night=["avalon","coc","ninja","balatro_solo"].includes(name);
+    const board=name==="gomoku";
+    const flash=night?line("M0 12L59 0M0 74L40 90M180 17L142 0M150 90L180 77",gold,3):
+      board?[[-2,24],[18,14],[152,71],[173,64]].map(([x,y],i)=>group(x,y,i*32,
+        shape("M0 0Q-5 -15 12 -13L9 -10L14 -11Q13 1 0 0","#ffd8ec","#bf4a7f",1))).join(""):
+      shape("M7 65L11 53L15 65L26 69L15 72L11 84L7 72L-5 69ZM155 19L160 4L165 19L180 24L165 29L160 44L155 29L140 24Z",gold,ink,2.5);
+    art='<g transform="rotate(-7 90 45) translate(-7 -3) scale(1.08)">'+art+'</g>'+
+      shape("M0 3L53 0L0 9ZM0 12L38 9L0 16ZM180 79L112 90H180ZM180 72L148 79L180 77Z",ink)+flash;
+  }
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 90" width="360" height="180" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="180" height="90" fill="${bg}"/>${layer}${art}</svg>`;
+  return "data:image/svg+xml;utf8,"+encodeURIComponent(svg);
+}
+
 function gameLobby(){
   uxSelectNavigation('game');
   state.globbyOpen=true;
   state.glQuery=state.glQuery||"";state.glPlayers=state.glPlayers||"";
   let m=$("#globby");if(m)m.remove();
   m=document.createElement("div");m.id="globby";
-  m.style.cssText="position:fixed;inset:0;background:rgba(90,70,50,.5);display:flex;align-items:center;justify-content:center;z-index:98";
-  const c=document.createElement("div");
-  c.style.cssText="background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:28px 28px 28px 14px;padding:18px;width:min(740px,94vw);max-height:88vh;overflow:auto;box-shadow:var(--shadow-lg),0 0 0 6px rgba(255,209,102,.12)";
-  c.innerHTML="<div style='font-weight:900;font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;color:#3d3a54'>"
-    +"<span>🃏 桌游小屋 <span style='font-size:11px;color:var(--dim);font-weight:500'>—— 摸鱼开一局</span></span>"
-    +"<span style='cursor:pointer;font-size:15px' onclick='closeLobby()' title='关闭'>✕</span></div>"
+  m.setAttribute("role","dialog");m.setAttribute("aria-labelledby","glTitle");m.setAttribute("aria-modal","true");
+  const c=document.createElement("div");c.className="gl-shell";
+  c.innerHTML="<div class='gl-header'>"
+    +"<h2 class='gl-title' id='glTitle'><svg aria-hidden='true' width='27' height='27' viewBox='0 0 30 30'>"
+    +"<g transform='rotate(-12 15 15)'><rect x='3' y='3' width='24' height='24' rx='6' fill='currentColor'/>"
+    +"<path d='M9 9h.1M15 15h.1M21 21h.1M9 21h.1M21 9h.1' stroke='var(--gl-card)' stroke-width='4' stroke-linecap='round'/></g></svg>桌游大厅</h2>"
+    +"<span class='gl-memory'>本浏览器记住外观选择</span>"
     +"<div class='game-appearance' role='group' aria-label='全局桌游外观'>"
-    +"<span>桌游外观</span><button class='gbtn' type='button' data-game-appearance-choice='plain'>普通入口</button>"
+    +"<button class='gbtn' type='button' data-game-appearance-choice='plain'>普通入口</button>"
     +"<button class='gbtn' type='button' data-game-appearance-choice='anime'>二次元入口</button></div>"
-    +"<div class='game-appearance-note'>本浏览器记住选择 · 双风格牌桌：谁是卧底、UNO、璀璨宝石</div>"
-    +"<div class='gsec'>🎲 游戏列表（点击卡片创建房间）</div>"
-    +"<div style='display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px'>"
-    +"<label style='flex:1;min-width:150px'>名称/ID <input id='glQuery' type='search' placeholder='中文名或游戏 id' style='width:100%;box-sizing:border-box'></label>"
-    +"<label>人数 <input id='glPlayers' type='number' min='1' step='1' placeholder='不限' style='display:block;width:76px;box-sizing:border-box'></label>"
+    +"<button class='gl-close' type='button' onclick='closeLobby()' title='关闭' aria-label='关闭桌游大厅'>"
+    +"<svg width='20' height='20' viewBox='0 0 20 20' aria-hidden='true'><path d='M4 4L16 16M4 16L16 4' stroke='currentColor' stroke-width='2' stroke-linecap='round'/></svg></button></div>"
+    +"<div class='gl-filters'><label><svg aria-hidden='true' viewBox='0 0 20 20' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2'>"
+    +"<circle cx='8' cy='8' r='6'/><path d='M13 13l5 5'/></svg>"
+    +"<input id='glQuery' type='search' aria-label='名称/ID' placeholder='游戏名称或 ID'></label>"
+    +"<label><span>人数</span><input id='glPlayers' type='number' min='1' step='1' placeholder='不限'></label>"
     +"<button id='glClear' class='gbtn' type='button'>清空筛选</button></div>"
-    +"<div id='glCount' style='font-size:12px;color:var(--dim);margin-bottom:6px' aria-live='polite'></div><div id='glGames'></div>"
-    +"<div style='height:12px'></div><div class='gsec'>🕹 进行中的房间</div><div id='glRooms'></div>";
+    +"<div class='gl-summary'><span id='glCount' aria-live='polite'></span><span id='glRoomCount' aria-live='polite'></span></div>"
+    +"<div id='glRooms' role='region' aria-label='全部房间'></div><div id='glGames' role='region' aria-label='游戏列表'></div>";
   m.appendChild(c);document.body.appendChild(m);
   for(const b of c.querySelectorAll("[data-game-appearance-choice]")){
     b.setAttribute("aria-pressed",String(b.dataset.gameAppearanceChoice===gameAppearance()));
@@ -4332,11 +4876,21 @@ function gameLobby(){
   }
   const query=$("#glQuery"),players=$("#glPlayers");
   query.value=state.glQuery;players.value=state.glPlayers;
-  query.oninput=()=>{state.glQuery=query.value;renderLobby()};
-  players.oninput=()=>{state.glPlayers=players.value;renderLobby()};
+  query.oninput=()=>{state.glQuery=query.value;renderLobby();$("#glGames").scrollTop=0};
+  players.oninput=()=>{state.glPlayers=players.value;renderLobby();$("#glGames").scrollTop=0};
   $("#glClear").onclick=()=>{state.glQuery="";state.glPlayers="";
-    query.value="";players.value="";renderLobby();query.focus()};
+    query.value="";players.value="";renderLobby();$("#glGames").scrollTop=0;query.focus()};
   m.onclick=e=>{if(e.target===m)closeLobby()};
+  m.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==="Escape"&&(e.target!==query||!query.value)){e.preventDefault();closeLobby();}
+    if(e.key!=="Tab")return;
+    const items=c.querySelectorAll("button:enabled,input:enabled,select:enabled");
+    const first=items[0],last=items[items.length-1];
+    if(e.shiftKey&&e.target===first){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&e.target===last){e.preventDefault();first.focus()}
+  };
+  c.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
   fetch("/api/game_list").then(r=>r.json()).then(d=>{
     if(d.ok){state.gmeta={};(d.games||[]).forEach(g=>state.gmeta[g.name]=g);
       state.grooms=d.rooms||[];renderLobby();renderGames();}}).catch(()=>{});
@@ -4347,7 +4901,7 @@ function renderLobby(){
   const gb=$("#glGames");if(!gb)return;
   gb.innerHTML="";
   const grid=document.createElement("div");
-  grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px";
+  grid.className="gl-grid";
   const query=(state.glQuery||"").trim().toLowerCase(),rawPlayers=(state.glPlayers||"").trim();
   const players=rawPlayers?Number(rawPlayers):null;
   const gallery=typeof GALLERY==="object"?GALLERY:{covers:{},featured:[]};
@@ -4356,34 +4910,38 @@ function renderLobby(){
     (players===null||(/^\d+$/.test(rawPlayers)&&players>=1&&players>=g.min&&(!g.max||players<=g.max))));
   const ranks=new Map((gallery.featured||[]).map((name,index)=>[name,index]));
   games.sort((a,b)=>(ranks.has(a[0])?ranks.get(a[0]):ranks.size)-(ranks.has(b[0])?ranks.get(b[0]):ranks.size));
-  $("#glCount").textContent="显示 "+games.length+" / "+Object.keys(state.gmeta).length+" 款 · 人数留空不限";
+  $("#glCount").textContent="桌游 "+games.length+" / "+Object.keys(state.gmeta).length+" 款";
   if(!games.length){const empty=document.createElement("div");
     empty.textContent=Object.keys(state.gmeta).length?"没有符合条件的桌游，请修改条件或点击「清空筛选」":"正在获取桌游列表…";
-    empty.style.cssText="font-size:13px;color:var(--dim);padding:12px 0";gb.appendChild(empty);}
+    empty.className="gl-empty";gb.appendChild(empty);}
+  const mode=gameAppearance();
+  // Room updates and filter changes reuse the same two finite sets of thumbnails.
+  const miniatures=lobbyMiniature.cache||(lobbyMiniature.cache=new Map());
+  const scenes={gemcity:"gemcity-night-market-cover",calc24:"calc24-club",connect4:"connect4-matsuri",othello:"othello-printmaker",
+    matchpairs:"matchpairs-rooftops",davinci:"davinci-bureau",halloween:"halloween-ring",
+    yahtzee:"yahtzee-lab",uno:"uno-manga-club",kaituo:"kaituo-merchant",drawguess:"drawguess-inkrush",
+    spy:"spy-seat-2",liar:"liar-watch",blackjack:"blackjack-scarlet-duel",nimmt:"nimmt-stall",
+    blokus:"blokus-artisans",ludo:"ludo-aviators"};
   games.forEach(([name,g])=>{
-    const pastels=[["#ffe3b8","#ffd0a3"],["#ffd6e0","#ffc1cf"],["#d8e0ff","#c3cfff"],["#cceee0","#b0e6cf"],["#fff0b8","#ffe29a"],["#e8dcff","#d8c7ff"],["#ffdfc2","#ffc9a6"],["#cfeeff","#bbe0ff"]];
-    const art=GART[name]||[];
-    const pi=(name.length||0)%pastels.length;
-    const cover=art.length?art:pastels[pi];
-    const grad="linear-gradient(135deg,"+cover[0]+","+cover[1]+")";
     const c=document.createElement("div");c.className="gcard";c.dataset.game=name;
-    const mode=gameAppearance();
-    const imageURL=name==="gemcity"?"/game-art/"+(mode==="anime"?"gemcity-night-market-cover.webp":"gemcity-plain-v3-cover.webp"):
-      mode==="anime"&&!["spy","uno"].includes(name)?((gallery.covers||{})[name]||""):"";
-    const coverBackground=gameAppearance()==="plain"?"#e9efec":grad;
-    c.innerHTML="<div class='gallery-cover' style='background:"+coverBackground+"'>"
+    // The two gomoku entries share a painting. Reserve it for the featured practice table.
+    const imageURL=mode==="anime"&&name!=="gomoku"?
+      (scenes[name]?"/game-art/"+scenes[name]+".webp":(gallery.covers||{})[name]||""):"";
+    const key=mode+":"+name;
+    if(!miniatures.has(key))miniatures.set(key,lobbyMiniature(name,mode));
+    const seats=g.min===g.max?g.min+" 人":!g.max?g.min+" 人起":g.min+"–"+g.max+" 人";
+    c.innerHTML="<div class='gallery-cover'>"
       +(imageURL?"<img data-gallery-cover src='"+esc(imageURL)+"' loading='lazy' decoding='async' alt=''>":"")
-      +"<img class='gallery-fallback' "+(imageURL?"hidden ":"")+"src='"+gArt(name,30)+"' width='30' height='30' style='border-radius:10px;box-shadow:0 2px 6px rgba(120,80,40,.35);background:#fff' alt=''></div>"
-      +"<b style='font-size:14px;color:#3d3a54'>"+esc(g.label||name)+"</b>"
-      +"<span style='color:var(--dim);font-size:11px'>"+esc(g.desc||"")+"</span>"
-      +"<span style='color:var(--dim);font-size:10px'>👥 "+g.min+"~"+(g.max||"∞")+" 人</span>";
+      +"<img class='gallery-fallback' "+(imageURL?"hidden ":"")+"src='"+miniatures.get(key)+"' alt=''></div>"
+      +"<div class='gl-caption'><b>"+esc(g.label||name)+"</b><span>"+esc(seats)+"</span></div>"
+      +"<span class='gl-desc'>"+esc(g.desc||"")+"</span>";
     if(imageURL){const image=c.querySelector('[data-gallery-cover]');
       image.onerror=()=>{image.hidden=true;c.querySelector('.gallery-fallback').hidden=false;};}
     let optSel=null;                                  // 围棋等：创建前选棋盘路数
     const sizes=(g.options&&g.options.size)||[];
     if(sizes.length>1){
       optSel=document.createElement("select");
-      optSel.style.cssText="margin:2px 0 4px;padding:3px 6px;border-radius:8px;border:1px solid var(--line);background:#fff;color:#3d3a54;font-size:12px";
+      optSel.setAttribute("aria-label",(g.label||name)+"棋盘路数");
       const def=(g.default_options&&g.default_options.size)||sizes[sizes.length-1];
       sizes.forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n+" 路";
         if(n===def)o.selected=true;optSel.appendChild(o);});
@@ -4396,22 +4954,25 @@ function renderLobby(){
     c.appendChild(b);grid.appendChild(c);});
   gb.appendChild(grid);
   const rb=$("#glRooms");rb.innerHTML="";
-  if(!(state.grooms||[]).length){rb.innerHTML="<div style='color:var(--dim);font-size:12px'>暂无房间</div>";return}
+  const roomCount=(state.grooms||[]).length;
+  $("#glRoomCount").textContent=roomCount?"全部房间 "+roomCount+(roomCount>2?" · 上下滚动":""):"暂无房间";
+  if(!roomCount)return;
   state.grooms.forEach(r=>{
     const m=state.gmeta[r.game]||{};
     const inR=(r.players||[]).includes(state.uid)||(r.spectators||[]).includes(state.uid);
     const rn=(m.label||r.game)+((r.options&&r.options.size)?"·"+r.options.size+"路":"");
-    const st=inR?"你已在内":({created:"等待开局面 "+(r.players||[]).length+" 人",
+    const full=r.status==="created"&&m.max>0&&(r.players||[]).length>=m.max;
+    const st=inR?((r.spectators||[]).includes(state.uid)?"你在观战":"你已入座"):
+      full?"已满座 · 等待开局":({created:"等待开局 · "+(r.players||[]).length+" 人",
       playing:"对局中 · 观战 "+(r.spectators||[]).length+" 人",ended:"已结束"}[r.status]||r.status);
     const row=document.createElement("div");
-    row.style.cssText="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#eee);font-size:12px";
-    row.innerHTML="<span style='display:inline-flex;align-items:center;gap:6px'>"
-      +"<span style='display:inline-flex;color:var(--accent)'>"+gIcon(r.game,18)+"</span>"
-      +"<b>"+esc(rn)+"</b>（"+esc(r.room_id)+"）</span>"
-      +"<span style='color:var(--dim)'>"+st+"</span>";
+    row.innerHTML="<span class='gl-room-name'>"+gIcon(r.game,18)
+      +"<b>"+esc(rn)+"</b><span class='gl-room-id'>（"+esc(r.room_id)+"）</span></span>"
+      +"<span class='gl-room-status'>"+esc(st)+"</span>";
     const b=document.createElement("button");b.className="gbtn";
-    b.textContent=inR?"进入":(r.status==="created"?"加入":"观战");
-    b.onclick=()=>{if(!inR)gameAPI(r.status==="created"?"join":"spectate",{room_id:r.room_id});
+    const canJoin=r.status==="created"&&!full;
+    b.textContent=inR?"进入":canJoin?"加入":"观战";
+    b.onclick=()=>{if(!inR)gameAPI(canJoin?"join":"spectate",{room_id:r.room_id});
       closeLobby();openGamePanel(r.room_id)};
     row.appendChild(b);rb.appendChild(row);});
 }
@@ -4449,21 +5010,55 @@ function gLog(line){const box=$("#glog");if(!box)return;
   const d=document.createElement("div");d.className="glogl";d.textContent=line;
   box.appendChild(d);box.scrollTop=box.scrollHeight}
 function gCommonBar(box,s){        // A6 通用动作条：认输/悔棋/求和（仅代理棋类有 s.common）
-  const c=s&&s.common;if(!c||c.ended)return;
-  const bar=document.createElement("div");bar.className="gsec";
-  bar.style.cssText="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px";
+  const c=s&&s.common,players=state.gst?.room?.players||[];
+  if(!c||c.ended||state.gst?.room?.status!=="playing"||!players.includes(state.uid))return;
+  const bar=document.createElement("div");bar.className="gsec g-match-actions";
+  bar.setAttribute("role","group");bar.setAttribute("aria-label","对局协商");
   const me=state.uid;
-  bar.appendChild(gBtn("🏳️ 认输",{op:"resign"}));
-  if(c.can_undo)bar.appendChild(gBtn("♻ 悔棋",{op:"undo"}));
-  if(c.draw_offer==null)bar.appendChild(gBtn("🤝 求和",{op:"draw"}));
-  else if(c.draw_offer!==me){bar.appendChild(gBtn("✅ 同意和棋",{op:"draw_accept"}));
-    bar.appendChild(gBtn("❌ 拒绝和棋",{op:"draw_reject"}))}
-  if(c.draw_offer!=null){
+  const resign=gBtn("认输",{op:"resign"});resign.classList.add("g-resign");bar.appendChild(resign);
+  if(c.can_undo)bar.appendChild(gBtn("↶ 悔棋",{op:"undo"}));
+  if(players.length===2&&c.draw_offer==null)bar.appendChild(gBtn("求和",{op:"draw"}));
+  else if(players.length===2&&c.draw_offer!==me){bar.appendChild(gBtn("✓ 同意和棋",{op:"draw_accept"}));
+    bar.appendChild(gBtn("× 拒绝和棋",{op:"draw_reject"}))}
+  if(players.length===2&&c.draw_offer!=null){
     const tip=document.createElement("span");
     tip.style.cssText="font-size:12px;color:var(--dim);align-self:center";
     tip.textContent=(c.draw_offer===me?"已向对手提议和棋…":"对手提议和棋，请回应");
     bar.appendChild(tip);}
   box.appendChild(bar)}
+function renderWaitingTable(main,room,meta){
+  const players=room.players||[],minimum=meta.min||2;
+  const needed=Math.max(0,minimum-players.length),owner=room.owner_uid===state.uid;
+  const table=document.createElement("section");table.className="g-wait";
+  table.setAttribute("aria-label","开局准备");
+  const top=document.createElement("div");top.className="g-ticket-top";
+  const status=document.createElement("b");status.setAttribute("role","status");
+  const watching=(room.spectators||[]).includes(state.uid);
+  status.textContent=watching?"观战席 · 等待开局":needed?"还差 "+needed+" 人开局":owner?"已就位，随时开局":"等待房主开始";
+  const count=document.createElement("small");
+  count.textContent="已入座 "+players.length+" 人 · "+(meta.max===minimum?minimum+" 人局":"至少 "+minimum+" 人");
+  top.append(status,count);
+  const seats=document.createElement("ol");seats.className="g-seats";
+  for(const [index,uid] of players.entries()){
+    const seat=document.createElement("li");seat.className="g-place";
+    const chip=document.createElement("i");chip.textContent=String(index+1).padStart(2,"0");
+    const name=document.createElement("span");name.textContent=gnick(uid);
+    const labels=[uid===room.owner_uid?"房主":"",uid===state.uid?"我":""].filter(Boolean);
+    if(labels.length){const label=document.createElement("small");label.textContent=labels.join(" · ");name.append(label)}
+    seat.append(chip,name);seats.append(seat);
+  }
+  if(needed){
+    const free=document.createElement("li");free.className="g-place empty";
+    free.innerHTML="<i aria-hidden='true'>···</i> 等待入座";seats.append(free);
+  }
+  table.append(top,seats);
+  if(minimum>1){
+    const note=document.createElement("div");note.className="g-invite";
+    note.textContent="桌游大厅 · 房间 "+room.room_id+"　"+(meta.max&&players.length>=meta.max?"已满座，可观战":"开局前可加入，开局后可观战");
+    table.append(note);
+  }
+  main.replaceChildren(table);
+}
 function renderGamePanel(){
   const p=$("#gpanel");if(!p||!state.groom)return;
   const head=$("#ghead");head.innerHTML="";
@@ -4478,15 +5073,25 @@ function renderGamePanel(){
   const roomSz=(room&&room.options&&room.options.size)?"·"+room.options.size+"路":"";
   const roomLabel=document.createElement("span");roomLabel.className="g-room-label";
   roomLabel.textContent=spySyncing?"正在同步牌桌…":room?((meta.label||gname)+roomSz+" · "+room.room_id+" · "
-    +({created:"等待中",playing:"对局中",ended:"已结束"}[room.status]||room.status)):"已离开房间…";
+    +(room.status==="playing"&&(room.spectators||[]).includes(state.uid)?"观战中":
+      {created:"等待中",playing:"对局中",ended:"已结束"}[room.status]||room.status)):"正在同步房间…";
+  if(room?.status==="ended"){
+    roomLabel.setAttribute("role","status");
+    const event=state.glog?.at(-1);
+    if(event)roomLabel.setAttribute("aria-label",roomLabel.textContent+" · "+event);
+  }
   title.title=roomLabel.textContent;title.appendChild(roomLabel);
   head.appendChild(title);
   const controls=document.createElement("div");controls.className="g-window-actions";
   controls.setAttribute("role","group");controls.setAttribute("aria-label","对局窗口操作");
   if(room&&!spySyncing){
-    if(room.status==="created"&&room.owner_uid===state.uid)
-      head.appendChild(gname==="spy"?SpyWeb.headerButton(st,"start","▶ 开始对局")
-        :gHeadBtn("▶ 开始对局",()=>gameAPI("start",{room_id:room.room_id})));
+    if(room.status==="created"&&room.owner_uid===state.uid){
+      const start=gname==="spy"?SpyWeb.headerButton(st,"start","▶ 开始对局")
+        :gHeadBtn("▶ 开始对局",()=>gameAPI("start",{room_id:room.room_id}));
+      const needed=(meta.min??(gname==="spy"?4:0))-(room.players||[]).length;
+      if(needed>0){start.disabled=true;start.title="还差 "+needed+" 人开局"}
+      head.appendChild(start);
+    }
     const leave=gname==="spy"?SpyWeb.headerButton(st,"leave","离开")
       :gHeadBtn("离开",()=>gameAPI("leave",{room_id:room.room_id},true));
     controls.appendChild(gWindowButton(leave,"leave","离开","离开房间"));
@@ -4525,11 +5130,8 @@ function renderGamePanel(){
   if(!room)return;
   main.inert=room.status==="ended";
   if(room.status!=="playing"&&room.status!=="ended"){
-    main.innerHTML="<div style='padding:24px;text-align:center'>"
-      +(room.status==="created"
-        ?"👥 "+(room.players||[]).map(u=>esc(gnick(u))).join("、")+"<br><br>⏳ 等待房主开始…（至少 "
-          +(meta.min||2)+" 人，其余可观战）"
-        :"🏁 本局结束，3 秒后自动回到房间")+"</div>";
+    if(room.status==="created")renderWaitingTable(main,room,meta);
+    else main.textContent="🏁 本局结束，3 秒后自动回到房间";
     return;}
   const s=st.state;
   if(!s){main.textContent="等待状态…";return}

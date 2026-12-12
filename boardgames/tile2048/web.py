@@ -124,12 +124,13 @@ WEB_JS = r"""
     element("span","help-text",help).textContent="方向键或滑动拼板。相同数字相遇时合并，每块每步只合并一次。拼出 2048 获胜。";
     help.ontoggle=()=>{if(help.isConnected)table.help=help.open;};
     if(done){
-      const seal=element("div","seal",root);
-      seal.setAttribute("role","status");
-      const outcome=s.status==="won"?"达成 2048":"无路可走";
-      seal.setAttribute("aria-label",outcome);seal.title=outcome;
-      seal.innerHTML=icon(s.status==="won"?"best":"stop");
-      element("b","digits",seal).textContent=String(s.score);
+      // Keep every tile readable at settlement. Scores stay on their meters.
+      const seal=element("div","seal");
+      controls.replaceWith(seal);
+      const outcome=element("strong","outcome",seal);
+      outcome.setAttribute("role","status");
+      outcome.innerHTML=icon(s.status==="won"?"best":"stop");
+      outcome.append(s.status==="won"?"达成 2048":"无路可走");
       // The room returns to 'created' after settlement. Keep the final puzzle
       // on the desk and use the ordinary start API for the owner's next round.
       table.observer?.disconnect();
@@ -179,6 +180,8 @@ WEB_JS = r"""
 WEB_CSS = r"""
 #gmain:has(.t2048-root){max-height:calc(91dvh - 85px);min-width:0}
 #gmain:has(.t2048-root)~#glog,#gmain:has(.t2048-root)>.gsec{display:none}
+/* The retained board already has its own next-round control. */
+#ghead:has(+ #gmain .t2048-again)>.gbtn{display:none}
 .t2048-root,.t2048-root *{box-sizing:border-box}
 .t2048-root{
  --grain:url("/game-art/tile2048-walnut-cut.webp");
@@ -239,7 +242,7 @@ WEB_CSS = r"""
 .t2048-meter svg,.t2048-help-key svg,.t2048-seal svg{width:21px;height:21px;flex:none}
 .t2048-digits{display:block;margin:auto;font:600 clamp(20px,4vw,29px)/1.1 Georgia,serif;font-variant-numeric:tabular-nums}
 .t2048-controls{--key:clamp(43px,3.7vw,49px);display:grid;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(2,var(--key));gap:3px;justify-content:center}
-#gmain .t2048-root .t2048-btn,.t2048-root .t2048-help-key,.t2048-root .t2048-again{
+#gmain .t2048-root .t2048-btn,.t2048-root .t2048-help-key,#gmain .t2048-root .t2048-again{
  display:grid;place-items:center;cursor:pointer;touch-action:manipulation;
  width:100%;height:100%;padding:0;min-width:0;min-height:0;border:1px solid #3e2b21;border-radius:8px;
  color:#f4dfb1;background:linear-gradient(145deg,#5d4836,#32271e);box-shadow:inset 0 0 0 2px #948064,0 2px 1px #331b13;
@@ -249,14 +252,16 @@ WEB_CSS = r"""
 .t2048-btn[data-dir="down"]{grid-column:2;grid-row:2}.t2048-btn[data-dir="right"]{grid-column:3;grid-row:2}
 .t2048-root .t2048-btn:disabled{opacity:.45}
 .t2048-help{position:relative;justify-self:end}
-.t2048-root .t2048-help-key,.t2048-root .t2048-again{width:44px;height:44px;border-radius:50%}
+.t2048-root .t2048-help-key,#gmain .t2048-root .t2048-again{width:44px;height:44px;border-radius:50%}
 .t2048-help-key::-webkit-details-marker{display:none}
 .t2048-help-text{position:absolute;bottom:calc(100% + 8px);right:0;z-index:6;width:min(210px,65vw);padding:12px;
  background:#fff6df;color:#2f2727;border:1px solid #735444;border-radius:7px;font:14px/1.5 system-ui}
 .t2048-root :focus-visible{outline:2px solid #e6c98a;outline-offset:2px}
 body[data-game-appearance="anime"] .t2048-root :focus-visible{outline:2px solid #42878f}
-.t2048-seal{position:absolute;z-index:4;display:flex;align-items:center;gap:12px;left:50%;top:50%;transform:translate(-50%,-50%);
- padding:10px 16px;background:#e9cfa4;border:3px double #553a26;color:#36261b;box-shadow:0 3px 10px #0007;border-radius:8px}
+.t2048-seal{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+ width:100%;max-width:166px;min-height:calc(2 * clamp(43px,3.7vw,49px) + 3px);padding:6px;
+ background:#e9cfa4;border:3px double #553a26;color:#36261b;box-shadow:0 3px 10px #0007;border-radius:8px}
+.t2048-outcome{display:flex;align-items:center;gap:5px;font:700 15px/1.25 system-ui,sans-serif;white-space:nowrap}
 .t2048-new .t2048-number{animation:t2048-new .25s ease-out}
 @keyframes t2048-new{from{opacity:0;transform:scale(.6)}}
 .t2048-strike{position:absolute;z-index:2;pointer-events:none;inset:3%;border:2px solid #f9d895;border-radius:inherit;animation:t2048-ring .38s ease-out both}
@@ -293,7 +298,7 @@ body[data-game-appearance="anime"] .t2048-face{
 body[data-game-appearance="anime"] .t2048-face:before,
 body[data-game-appearance="anime"] .t2048-face:after{display:none}
 body[data-game-appearance="anime"] .t2048-root .t2048-cell .t2048-number{
- position:absolute;inset:75% 0 0;display:grid;place-items:center;margin:0;padding:0;
+ position:absolute;inset:75% 0 0;z-index:3;display:grid;place-items:center;margin:0;padding:0;
  border-top:1px solid #342c3c;background:#fff6de;color:#241f2b;
  font:italic 900 clamp(14px,5.4cqw,27px)/.92 system-ui,sans-serif;
  font-variant-numeric:tabular-nums;letter-spacing:-.035em;text-shadow:none
@@ -330,7 +335,7 @@ body[data-game-appearance="anime"] .t2048-strike:after{
  content:"";position:absolute;right:-5%;top:-7%;width:65%;height:58%;background:#e64a37;
  clip-path:polygon(0 88%,56% 0,20% 70%,94% 10%,42% 80%,100% 53%,51% 99%,59% 78%,21% 97%,35% 69%);
  filter:drop-shadow(1px 1px 0 #302632)}
-body[data-game-appearance="anime"] .t2048-seal{position:static;grid-column:1/-1;justify-self:center;transform:none;border:3px solid var(--ink);border-radius:0;background:#ffd872;box-shadow:5px 5px 0 var(--ink)}
+body[data-game-appearance="anime"] .t2048-seal{border:3px solid var(--ink);border-radius:0;background:#ffd872;box-shadow:5px 5px 0 var(--ink)}
 .t2048-root button:active:enabled{transform:translateY(2px)}
 @media(max-width:600px){
  .t2048-root{grid-template-columns:minmax(0,1fr);gap:11px;padding:17px 14px 14px}
@@ -338,6 +343,7 @@ body[data-game-appearance="anime"] .t2048-seal{position:static;grid-column:1/-1;
  .t2048-scores{grid-column:1/-1;flex-direction:row;max-width:none}
  .t2048-meter{flex:1;min-width:0;min-height:37px;padding:3px 8px}
  .t2048-controls{grid-column:1/-1;grid-row:2;justify-self:center;--key:44px}
+ .t2048-seal{grid-column:1;grid-row:2;flex-direction:row;justify-self:center;min-height:65px;margin-block:13px;max-width:196px;gap:12px}
  .t2048-help{grid-column:2;grid-row:2;align-self:end}
  .t2048-root .t2048-help-key{width:42px;height:44px}
 }

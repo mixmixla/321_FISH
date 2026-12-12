@@ -69,8 +69,10 @@ class AvalonGame(BaseGame):
         return {
             "game": self.name, "phase": self.phase,
             "quest": self.quest + 1, "attempt": self.attempt + 1,
-            "leader": self._leader_uid(),
-            "team": list(self.team), "need_size": self._quest_size(),
+            "leader": self._leader_uid() if self.players else None,
+            "team": list(self.team),
+            # 人数不足时房间仍要广播终局快照，此时无需再组队。
+            "need_size": self._quest_size() if len(self.players) >= self.min_players else 0,
             "players": list(self.players),
             "voted": [u for u in self.players if u in self.votes],
             "quest_done": [u for u in self.team if u in self.quest_votes],

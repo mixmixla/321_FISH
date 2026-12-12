@@ -56,6 +56,16 @@ class CommonActionsGame:
                 self._history.pop()
             raise
 
+    def player_left(self, uid: int) -> list:
+        if uid not in self.players:
+            return []
+        events = self._g.player_left(uid)
+        # Earlier positions belong to a different set of players. Restoring
+        # one could put the turn back on a seat no longer in the room.
+        self._history.clear()
+        self._draw_offer = None
+        return events
+
     def _resign(self, uid: int) -> list:
         self._require_active(uid)
         if uid in self._resigned:

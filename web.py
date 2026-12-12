@@ -714,6 +714,26 @@ body[data-game-appearance="anime"] #gpanel.fish-deck-room .g-window-actions{
 .gallery-cover{aspect-ratio:2/1;border-radius:16px 16px 16px 7px;margin:-12px -12px 8px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .gallery-cover img[data-gallery-cover]{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 .gallery-cover img[hidden]{display:none}
+#gmain:has(.ttt-table){max-height:calc(90dvh - 106px)}
+#gmain:has(.ttt-table)~#glog{display:none}
+#gmain[inert] .ttt-table + .gsec{display:none!important}
+.ttt-table{padding:14px;background:repeating-linear-gradient(95deg,#ffffff09 0 2px,transparent 2px 6px),linear-gradient(125deg,#e1bf93,#f5dfbd 45%,#d3a672);color:#463320;border-radius:18px;box-shadow:inset 0 0 0 3px #bf9067,inset 0 0 0 6px #ffe8c9}
+.ttt-turn{display:flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:16px;margin-bottom:10px;overflow-wrap:anywhere}
+.ttt-turn svg{width:32px;flex:none}
+.ttt-grid{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,48dvh,418px);margin:auto;aspect-ratio:1;background:#82593c;border-radius:16px;box-shadow:0 0 0 3px #82593c,0 5px 0 2px #f8e0b7}
+#gmain .ttt-cell{position:relative;margin:3px;padding:0;display:grid;place-items:center;background:linear-gradient(155deg,#efdbb8,#fff3d7);border-radius:12px;box-shadow:inset 2px 3px 5px #76503063;opacity:1;transform:none}
+#gmain .ttt-cell:disabled{cursor:default}
+.ttt-cell svg{position:absolute;width:90%;height:90%;filter:drop-shadow(0 3px 1px #491d163d)}
+.ttt-cell:empty:enabled:after{content:"";width:9px;height:9px;border-radius:50%;background:#967448}
+#gmain .ttt-cell:enabled:hover,#gmain .ttt-cell:focus-visible{outline:4px solid #007369;outline-offset:-4px}
+#gmain .ttt-cell.won{background:#ffdd81;box-shadow:inset 0 0 0 4px #ffb036}
+.ttt-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 2px #572f1c)}
+[data-game-appearance=anime] .ttt-table{background:radial-gradient(#ffecbbcb 1px,transparent 1.5px) 0 0/38px 43px,radial-gradient(#ffffff89 .8px,transparent 1.5px) 6px 8px/23px 28px,linear-gradient(155deg,#26204b,#6b488d 65%,#e16e99);color:white;box-shadow:inset 0 0 0 3px #493373,inset 0 0 0 5px #ffdba6}
+[data-game-appearance=anime] .ttt-grid{background:linear-gradient(45deg,#ef8eac,#ffeba1,#ed9fbd);box-shadow:0 0 0 3px #ffddb7,0 6px 0 2px #38194f}
+[data-game-appearance=anime] #gmain .ttt-cell{border-radius:17%;background:radial-gradient(#674996,#332258);box-shadow:inset 0 0 0 2px #97649c}
+[data-game-appearance=anime] #gmain .ttt-cell:enabled:after{content:"✧";background:none;width:auto;height:auto;color:#d3bbee;font-size:24px}
+[data-game-appearance=anime] #gmain .ttt-cell:enabled:hover,[data-game-appearance=anime] #gmain .ttt-cell:focus-visible{outline-color:#fff6a8}
+[data-game-appearance=anime] #gmain .ttt-cell.won{background:radial-gradient(#8f3e85,#c04d85);box-shadow:inset 0 0 0 4px #fff3a2}
 .gcell{width:36px;height:36px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:17px;border-radius:var(--r1);background:var(--card);transition:transform .1s,box-shadow .1s}
 .gcell:hover{transform:scale(1.06);box-shadow:var(--shadow-sm)}
 .gmap{display:grid;gap:3px;font-size:10px}
@@ -5314,24 +5334,58 @@ const GRENDER={
   lovelove(box,s){ CardTableWeb.lovelove(box,s); },
   halloween(box,s){OrchardTable.render(box,s);},
   tictactoe(box,s){
-    const n=s.size||3;
-    const info=document.createElement("div");info.style.cssText="text-align:center;margin-bottom:6px;font-size:13px";
-    info.innerHTML=(s.winner_uid!=null?"🏆 "+esc(gnick(s.winner_uid))+" 获胜"
-      :(s.draw?"平局":"轮到 "+esc(gnick(s.turn_uid))+(s.turn_uid===state.uid?"（你执子 ✕）":"")));
-    box.appendChild(info);
-    const grid=document.createElement("div");
-    grid.style.cssText="display:grid;grid-template-columns:repeat("+n+",30px);gap:3px;justify-content:center;margin:0 auto";
-    const legalPts=(s.turn_uid===state.uid)?new Set(gLegal().filter(m=>m&&m.x!=null&&m.y!=null).map(m=>m.x+","+m.y)):new Set();
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const c=document.createElement("div");c.className="gcell";c.style.cssText="font-weight:800";
-      const v=s.board[y][x];
-      c.textContent=v===1?"✕":(v===2?"○":"·");
-      c.style.color=v===1?"#2955b8":(v===2?"#c2362c":"var(--dim)");
-      if(!v&&legalPts.has(x+","+y))c.style.boxShadow=LEGAL_HINT;
-      if(s.winner_uid==null&&!s.draw&&v===0)
-        c.onclick=()=>gameAPI("action",{room_id:state.groom,action:{x:x,y:y}});
-      grid.appendChild(c);}
-    box.appendChild(grid);
+    const anime=gameAppearance()==="anime",room=state.gst.room;
+    const over=room.status==="ended"||s.winner_uid!=null||s.draw||s.common?.ended;
+    const side=s.players.indexOf(over?s.winner_uid:s.turn_uid)+1;
+    const symbols=["空位","叉","圈"];
+    // The same two silhouettes identify the current player and the placed pieces.
+    function piece(v){
+      const shape=v===1?'<path d="M24 24 76 76M76 24 24 76"/>':'<circle cx="50" cy="50" r="32"/>';
+      let art;
+      if(!anime){
+        const [edge,body,light]=v===1?["#10534f","#25807a","#60b5a4"]:["#903c30","#cd543c","#ff9b70"];
+        art='<g transform="translate(0 3)" stroke="'+edge+'" stroke-width="18">'+shape+'</g>'
+          +'<g stroke="'+body+'" stroke-width="16">'+shape+'</g><g transform="translate(-2 -3)" stroke="'+light+'" stroke-width="5">'+shape+'</g>';
+      }else if(v===1){
+        const wand='<path d="M22 22 79 79" stroke="#ffce78" stroke-width="12"/><path d="M22 22 79 79" stroke="#f4629e" stroke-width="6"/>'
+          +'<path fill="#ffea83" stroke="#cb5a72" stroke-width="2" d="M22 3 28 15 41 17 31 27 34 41 22 34 10 41 13 27 3 17 16 15Z"/>'
+          +'<circle cx="22" cy="22" r="6" fill="#ff80b8"/><path fill="#fffed3" d="M79 66 84 77 94 81 83 86 79 96 74 85 64 81 74 76Z"/>';
+        art=wand+'<g transform="translate(100 0) scale(-1 1)">'+wand+'</g><path fill="#fff4fb" stroke="#ed679a" stroke-width="3" d="M50 35 63 50 50 65 37 50Z"/>';
+      }else{
+        art='<circle cx="50" cy="54" r="31" stroke="#fff1ba" stroke-width="16"/><circle cx="50" cy="54" r="31" stroke="#63d9e8" stroke-width="11"/>'
+          +'<path stroke="#d6ffff" stroke-width="4" d="M22 52Q24 34 43 28M76 65 73 70"/>'
+          +'<path fill="#79baf4" stroke="#ffe5a1" stroke-width="3" d="M50 23Q13 -8 28 33L50 25Q87 42 73 6Z"/>'
+          +'<path fill="#ffcd58" d="M59 6A14 14 0 1 0 67 24A13 13 0 0 1 59 6Z"/>'
+          +'<path fill="#fffed1" d="M78 44 82 54 92 58 82 62 78 72 74 62 64 58 74 54Z"/>';
+      }
+      return '<svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">'+art+'</svg>';
+    }
+    const table=document.createElement("section");table.className="ttt-table";
+    const info=document.createElement("div");info.className="ttt-turn";info.setAttribute("role","status");
+    if(side)info.innerHTML=piece(side);
+    info.append(over?(side?gnick(s.winner_uid)+" 获胜":"平局"):
+      (s.turn_uid===state.uid?"轮到你":"轮到 "+gnick(s.turn_uid))+" · 执"+symbols[side]);
+    const grid=document.createElement("div");grid.className="ttt-grid";
+    const legal=new Set(gLegal().map(m=>m.y*3+m.x));
+    const board=s.board.flat(),wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+      .filter(line=>s.winner_uid!=null&&line.every(i=>board[i]===side));
+    board.forEach((v,i)=>{
+      const x=i%3,y=Math.floor(i/3),win=wins.some(line=>line.includes(i));
+      const c=document.createElement("button");c.type="button";c.className="ttt-cell"+(win?" won":"");
+      c.setAttribute("aria-label","第"+(y+1)+"行第"+(x+1)+"列，"+symbols[v]+(win?"，三连":""));
+      if(v)c.innerHTML=piece(v);
+      c.disabled=!!(over||v||s.turn_uid!==state.uid||!legal.has(i));
+      c.onclick=()=>{
+        if(!c.disabled&&state.groom===room.room_id&&state.gst?.state===s&&state.uid===s.turn_uid)
+          gameAPI("action",{room_id:room.room_id,action:{x,y}});
+      };
+      grid.appendChild(c);
+    });
+    for(const [a,,b] of wins){
+      const center=i=>(i%3*2+1)+" "+(Math.floor(i/3)*2+1);
+      grid.insertAdjacentHTML("beforeend",'<svg class="ttt-line" aria-hidden="true" viewBox="0 0 6 6"><path d="M'+center(a)+'L'+center(b)+'" stroke="#fff9bc" stroke-linecap="round" stroke-width=".09"/></svg>');
+    }
+    table.append(info,grid);box.append(table);
   },
   halma(box,s){
     const n=s.size||9;const ARMCOL=["#e05555","#3f6fe0","#3ba55d","#e8b93c"];

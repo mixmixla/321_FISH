@@ -95,18 +95,106 @@ const NumberTable=(()=>{
  function render(box,s){
   const r=state.gst&&state.gst.room||{},context=JSON.stringify([state.groom,r.round,s.round,state.uid]),own=member(s)&&s.owner_uid===state.uid;if(state.numberContext!==context){state.numberContext=context;state.numberPage=0;}
   const captured={room:state.gst&&state.gst.room,round:state.gst&&state.gst.room&&state.gst.room.round,uid:state.uid,token:state.token,rid:state.groom};const current=()=>state.gst&&state.gst.room===captured.room&&state.gst.state===s&&state.gst.room.round===captured.round&&state.uid===captured.uid&&state.token===captured.token&&state.groom===captured.rid;
-  let page=state.numberPage||0;if(s.status==='playing'&&(page*25+25<s.low||page*25+1>s.high))page=Math.floor((s.low-1)/25);if(s.status==='round_end'&&s.secret!=null)page=Math.floor((s.secret-1)/25);
-  const root=el('section','number-table');root.append(el('h3','','秘数社 / 猜数字'),el('p','number-hint',s.status==='await_secret'?(own?'选择一个数字锁入密匣':'等待出题者锁入数字'):s.status==='round_end'?'命中 '+s.secret+' · '+gnick(s.correct_uid)+' +1分':'点数字牌猜测 · 合法区间 '+s.low+'—'+s.high));
-  const range=el('div','number-range');range.append(el('b','',String(s.low)),el('b','',String(s.high)));const track=el('div','number-track'),fill=el('i');fill.style.left=((s.low-1)/99*100)+'%';fill.style.width=((s.high-s.low)/99*100)+'%';track.append(fill);range.append(track);root.append(range);
-  if(s.last_guess)root.append(el('p','number-hint',s.last_guess.val+' '+({low:'偏低 ↑',high:'偏高 ↓',hit:'命中 ✓'})[s.last_guess.dir]));
-  const layout=el('div','number-layout'),role=el('aside','number-role');const portrait=art(own?0:1,own?'出题者':'解谜者');portrait.style.backgroundSize='307.6923% 200%';portrait.style.backgroundPosition=(own?'12.963%':'87.037%')+' 0%';role.append(portrait,art(2,'密封数字匣'),el('b','',own?'出题席':member(s)?'玩家席':'旁观席'),el('small','','我的积分 '+((s.scores||{})[state.uid]||0)));layout.append(role);
-  const side=el('div','number-side'),board=el('div','number-board');board.setAttribute('aria-label','可点的1到100数字牌');for(let i=0;i<25;i++){const n=page*25+i+1,live=s.status==='await_secret'||n>=s.low&&n<=s.high,won=s.status==='round_end'&&n===s.secret,b=el('button','number-card'+(!live?' excluded':'')+(won?' hit':''),String(n));b.type='button';b.dataset.value=n;b.disabled=!allowed(s,n);b.setAttribute('aria-label',(s.status==='await_secret'?'密封数字 ':'猜数字 ')+n);b.onclick=()=>{if(current()&&state.numberContext===context&&allowed(s,n))gameAPI('action',{room_id:state.groom,action:{[s.status==='await_secret'?'secret':'guess']:n}});};board.append(b);}side.append(board);
-  const tabs=el('div','number-tabs');for(let p=0;p<4;p++){const b=el('button',p===page?'chosen':'',String(p*25+1)+'—'+String(p*25+25));b.type='button';b.dataset.page=p;b.onclick=()=>{state.numberPage=p;renderGamePanel();};tabs.append(b);}side.append(tabs);layout.append(side);root.append(layout,el('small','number-hint','点牌直接提交 · 灰牌已排除 · 原生Tab/Enter可用'));box.append(root);
+  // The server keeps the previous bounds until the next secret is set.
+  const setting=s.status==='await_secret',ended=s.status==='round_end';
+  const lo=setting?1:s.low,hi=setting?100:s.high;
+  const visible=p=>p*25+25>=lo&&p*25+1<=hi;
+  let page=state.numberPage||0;
+  if(!visible(page))page=Math.floor((lo-1)/25);
+  if(ended&&s.secret!=null)page=Math.floor((s.secret-1)/25);
+  const root=el('section','number-table'),last=s.last_guess;
+  const range=el('div','number-range'),track=el('div','number-track'),fill=el('i');
+  range.setAttribute('aria-label','可选范围 '+lo+' 到 '+hi);
+  fill.style.left=((lo-1)/99*100)+'%';fill.style.width=((hi-lo)/99*100)+'%';
+  track.append(fill);range.append(el('b','',lo),track,el('b','',hi));
+  const hint=el('strong','number-hint',setting?(own?'请锁入秘数':'等待出题'):ended?
+    s.secret+' ✓ '+gnick(s.correct_uid)+' +1':last?
+    last.val+(last.dir==='low'?' 偏低 ↑':' 偏高 ↓'):'猜一个数');
+  hint.setAttribute('role','status');
+  const meter=el('header','number-meter');
+  meter.append(range,hint);
+  const role=el('aside','number-role');
+  if(gameAppearance()==='anime'){
+    const portrait=art(own?0:1,own?'出题者':'解谜者');
+    portrait.style.backgroundSize='307.6923% 200%';
+    portrait.style.backgroundPosition=(own?'12.963%':'87.037%')+' 0%';
+    role.append(portrait);
+  }
+  role.append(el('span','',member(s)?(own?'出题':'玩家')+' · '+(s.scores?.[state.uid]||0)+' 分':'观战'));
+  const board=el('div','number-board'),tabs=el('div','number-tabs');
+  board.setAttribute('role','group');board.setAttribute('aria-label',setting?'密封数字':'猜数字');
+  for(let p=0;p<4;p++){
+    const b=el('button',p===page?'chosen':'',p*25+1+'–'+(p*25+25));
+    b.type='button';b.dataset.page=p;b.disabled=!visible(p);
+    b.setAttribute('aria-pressed',String(p===page));
+    b.onclick=()=>{
+      if(!current())return;
+      state.numberPage=p;renderGamePanel();
+      box.querySelector('.number-tabs .chosen')?.focus();
+    };
+    tabs.append(b);
+  }
+  for(let i=0;i<25;i++){
+    const n=page*25+i+1,won=ended&&n===s.secret;
+    const b=el('button','number-card'+(n<lo||n>hi?' excluded':'')+(won?' hit':''),n);
+    b.type='button';b.dataset.value=n;b.disabled=!allowed(s,n);
+    b.setAttribute('aria-label',(setting?'密封数字 ':'猜数字 ')+n+(won?' 命中':''));
+    b.onclick=()=>{
+      if(current()&&state.numberContext===context&&allowed(s,n))
+        gameAPI('action',{room_id:state.groom,action:{[setting?'secret':'guess']:n}});
+    };
+    board.append(b);
+  }
+  root.append(role,meter,tabs,board);box.append(root);
  }
  return {render};
 })();
 """
 
 WEB_CSS=r"""
-#gmain:has(.number-table){max-height:calc(90vh - 145px)}.number-table{background:#f5efdf;color:#33494b;padding:12px;border:1px solid #c7b68f;border-radius:10px}.number-table h3{margin:0;font-size:18px}.number-hint{display:block;font-size:11px;margin:8px 0 12px;color:#716d5e}.number-range{position:relative;display:flex;justify-content:space-between;gap:20px;padding-bottom:18px;color:#356e69;font-size:20px}.number-track{position:absolute;left:0;right:0;bottom:3px;height:7px;background:#d9d0b7;border-radius:4px}.number-track i{position:absolute;top:0;height:100%;background:#356e69;border-radius:4px;min-width:3px}.number-layout{display:grid;grid-template-columns:30% 1fr;gap:12px;align-items:start}.number-art{display:block;aspect-ratio:1;background:url('/game-art/arcade-numbers.webp');background-size:200% 200%}.number-role{min-width:0;position:relative}.number-role>.number-art:first-child{aspect-ratio:.65;border:1px solid #b99853}.number-role>.number-art:nth-child(2){width:60%;margin:-35px auto 6px;position:relative}.number-role b,.number-role small{display:block;font-size:11px;margin-top:6px}.number-board{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}#gmain .number-card{aspect-ratio:1;min-width:0;padding:0;background:#fffcf0;color:#33494b;border:1px solid #c0ae82;box-shadow:1px 2px 0 #c8bc9f;border-radius:3px;font-size:18px}#gmain .number-card.excluded{background:#dfdfd0;color:#a8aa98;text-decoration:line-through}#gmain .number-card.hit{background:#eed08d;color:#356e69;outline:2px solid #356e69}.number-card:disabled{opacity:1;cursor:default}.number-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:12px}#gmain .number-tabs button{background:#e9dfc6;color:#33494b;border:1px solid #c1ab77;border-radius:3px;padding:5px 0;font-size:10px;box-shadow:none}#gmain .number-tabs button.chosen{background:#d9c695}.number-table button:focus-visible{outline:3px solid #60405d;outline-offset:2px}@media(max-width:420px){.number-table{padding:8px}.number-layout{grid-template-columns:26% 1fr;gap:8px}.number-board{gap:4px}#gmain .number-card{font-size:16px}.number-tabs{gap:2px}#gmain .number-tabs button{font-size:8px}.number-role b,.number-role small{font-size:10px}}
+#gmain:has(.number-table){max-height:calc(90dvh - 115px)}
+#gmain:has(.number-table)~#glog{display:none}
+.number-table{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;max-width:530px;margin:auto;padding:18px;border:3px ridge #c8b692;border-radius:19px;background:linear-gradient(145deg,#365e5a,#193633);box-shadow:inset 0 0 0 4px #193934;color:#fff6de}
+.number-role{grid-area:1/2;text-align:center;font-size:13px}
+.number-meter{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.number-range{display:flex;align-items:center;gap:12px;flex:1 1 160px;padding:8px 12px;background:#132b2a;border-radius:9px;box-shadow:inset 0 2px 5px #071917,0 1px #81a199;color:#ffe6a2;font:bold 23px monospace}
+.number-track{position:relative;flex:1;height:21px;background:repeating-linear-gradient(90deg,#e9deb390 0 1px,transparent 1px 5%) left bottom/100% 6px no-repeat,linear-gradient(#3c524d,#3c524d) center/100% 4px no-repeat}
+.number-track i{position:absolute;top:8px;height:5px;min-width:1px;background:#ffd789;box-shadow:0 0 6px #fdae45}
+.number-track i:before,.number-track i:after{content:"";position:absolute;width:5px;height:13px;top:-4px;border-radius:1px;background:#ffe4ad;left:-2px}
+.number-track i:after{left:auto;right:-2px}
+.number-hint{flex:1 0 105px;text-align:center;font-size:15px;overflow-wrap:anywhere;background:repeating-linear-gradient(#fff6db 0 17px,#e8ddbe 17px 18px);padding:9px 4px;color:#843f24;box-shadow:1px 2px 4px #1116;transform:rotate(-2deg)}
+.number-board,.number-tabs{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.number-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#gmain .number-tabs button{padding:0;min-height:42px;border-radius:6px;border:1px solid #86a6a1;background:#24413f;color:#fcf6df;font:600 14px sans-serif;box-shadow:none}
+#gmain .number-tabs button.chosen{background:#fbd28c;color:#253a35;border-color:#ffedbd;box-shadow:inset 0 -3px #bd8e4e}
+#gmain .number-card{height:clamp(45px,7.4dvh,74px);padding:0;border-radius:11px;border:1px solid #fffbeb;background:linear-gradient(#fffdf4,#e3dccc);color:#273c39;font:bold 25px Georgia,serif;box-shadow:inset 0 -4px #c6bca6,0 3px 2px #122825}
+#gmain .number-table button:disabled{opacity:1;cursor:default;transform:none}
+#gmain .number-table button:focus-visible,#gmain .number-table button:enabled:hover{outline:3px solid #ffcf61;outline-offset:2px;opacity:1}
+[data-game-appearance=anime] .number-table{grid-template-columns:27% 1fr;max-width:640px;background:radial-gradient(ellipse at 50% 0,#905998,transparent 65%),#292448;box-shadow:inset 0 0 0 4px #442349;border-color:#ffd89c;border-radius:22px 5px}
+[data-game-appearance=anime] .number-role{grid-area:1/1/4/2;align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:12px;color:#ffe1a6;font-weight:bold}
+.number-art{display:block;aspect-ratio:.65;border-radius:80px 80px 8px 8px;background:url("/game-art/arcade-numbers.webp");box-shadow:0 0 0 2px #f3cd92,0 0 0 5px #513358,0 0 0 6px #c29d6f}
+[data-game-appearance=anime] .number-tabs,[data-game-appearance=anime] .number-board{grid-column:2}
+[data-game-appearance=anime] .number-range{background:#28224b;box-shadow:inset 0 0 0 1px #dbab77;border-radius:35px}
+[data-game-appearance=anime] .number-track i:before,[data-game-appearance=anime] .number-track i:after{height:10px;width:10px;transform:rotate(45deg);top:-3px;left:-5px}
+[data-game-appearance=anime] .number-track i:after{left:auto;right:-5px}
+[data-game-appearance=anime] #gmain .number-tabs button:not(.chosen){background:#45305b;border-color:#ba92bf}
+[data-game-appearance=anime] #gmain .number-card{position:relative;border:2px solid #ffc984;border-radius:35% 6px;background:radial-gradient(ellipse,#fff2f9 45%,#ffd1e2 69%,#c66e9d 70%);color:#652b60;box-shadow:inset 0 0 0 2px #935783,0 3px #27132d}
+[data-game-appearance=anime] .number-card:before,[data-game-appearance=anime] .number-card:after{content:"✦";position:absolute;top:-5px;right:-3px;font:16px serif;color:#fff4bd;text-shadow:0 1px 2px #622656}
+[data-game-appearance=anime] .number-card:after{top:auto;bottom:-5px;left:-3px;right:auto}
+#gmain .number-table button.excluded,#gmain .number-table .number-tabs button:disabled{background:#151c256b;color:#c2c8ca;box-shadow:none;border:1px solid #90919966;text-decoration:line-through}
+.number-card.excluded:before,.number-card.excluded:after{display:none}
+#gmain .number-table button.hit{background:#ffdc76;color:#422612;outline:3px solid white}
+@media(max-width:630px){
+ .number-table,[data-game-appearance=anime] .number-table{grid-template-columns:minmax(0,1fr) 68px;gap:10px;padding:12px}
+ [data-game-appearance=anime] .number-role{grid-area:1/2;align-items:center;gap:6px}
+ .number-art{width:55px;aspect-ratio:.8}
+ .number-role{font-size:12px}
+ .number-meter{gap:6px}
+ .number-range{padding:6px 10px;font-size:20px}
+ .number-hint{padding:6px}
+ [data-game-appearance=anime] .number-tabs,[data-game-appearance=anime] .number-board{grid-column:1/-1}
+ .number-board{gap:8px}
+ #gmain .number-card{height:clamp(44px,6.7dvh,60px);font-size:21px}
+ #gmain .number-tabs button{font-size:12px}
+}
 """

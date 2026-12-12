@@ -40,6 +40,13 @@ class RpsGame(BaseGame):
             "matches": self.matches, "byes": list(self.byes),
         }
 
+    def private(self, uid: int):
+        # Restore only the submitting seat's lock on sync or reconnect.
+        if uid in self.submitted:
+            return {"game": self.name, "round": self.round,
+                    "uid": uid, "choice": self.submitted[uid]}
+        return None
+
     def act(self, uid: int, action: dict) -> list:
         if self.phase != "collecting":
             raise GameRuleError("本轮已揭晓，等待下一轮")

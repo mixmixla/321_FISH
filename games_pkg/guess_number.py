@@ -19,6 +19,7 @@ class GuessNumberGame(BaseGame):
         self.secret = None
         self.low, self.high = SECRET_RANGE
         self.owner_idx = 0
+        self._owner_left = False
         self.status = "await_secret"      # await_secret | playing | round_end
         self.round_end_at = 0.0
         self.await_since = time.time()    # 等出题时间戳（超时自动代出题兜底）
@@ -32,7 +33,7 @@ class GuessNumberGame(BaseGame):
         return {
             "game": self.name, "status": self.status,
             "round": self.round_no,
-            "owner_uid": self.players[self.owner_idx],
+            "owner_uid": None if self._owner_left or not self.players else self.players[self.owner_idx],
             "low": self.low, "high": self.high,
             "secret": None if self.status != "round_end" else self.secret,
             "last_guess": self.last_guess, "correct_uid": self.correct_uid,
@@ -41,6 +42,8 @@ class GuessNumberGame(BaseGame):
 
     # ---- 动作 ----
     def act(self, uid: int, action: dict) -> list:
+        if len(self.players) < self.min_players:
+            raise GameRuleError("人数不足，对局已中止")
         if "secret" in action:
             return self._set_secret(uid, action["secret"])
         if "guess" in action:
@@ -90,8 +93,29 @@ class GuessNumberGame(BaseGame):
         self.last_guess = {"uid": uid, "val": n, "dir": direction}
         return [f"{self._nick(uid)} 猜 {n}：{'低了' if direction == 'low' else '高了'}（区间 {self.low}~{self.high}）"]
 
+    def player_left(self, uid):
+        if uid not in self.players:
+            return []
+        idx = self.players.index(uid)
+        self.players.pop(idx)
+        self.scores.pop(uid, None)
+        if idx < self.owner_idx:
+            self.owner_idx -= 1
+        elif idx == self.owner_idx:
+            # 轮到离席座位时，由仍在席的下一位接手。
+            if self.players:
+                self.owner_idx %= len(self.players)
+            if self.status == "await_secret":
+                self.await_since = time.time()
+            elif self.status == "playing":
+                # 已锁题就保留谜底和猜测区间。索引已指向下一轮，命中时不再跳人。
+                self._owner_left = True
+        return []
+
     # ---- 定时推进 ----
     def tick(self, now: float) -> list:
+        if len(self.players) < self.min_players:
+            return []
         if self.status == "round_end" and now >= self.round_end_at:
             self.status = "await_secret"
             self.secret = None
@@ -113,7 +137,9 @@ class GuessNumberGame(BaseGame):
 
     # ---- 内部 ----
     def _advance_owner(self):
-        self.owner_idx = (self.owner_idx + 1) % len(self.players)
+        if not self._owner_left:
+            self.owner_idx = (self.owner_idx + 1) % len(self.players)
+        self._owner_left = False
         self.round_no += 1
 
     def _nick(self, uid: int) -> str:
